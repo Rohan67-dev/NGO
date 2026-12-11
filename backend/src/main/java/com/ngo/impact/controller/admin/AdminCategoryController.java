@@ -2,6 +2,7 @@ package com.ngo.impact.controller.admin;
 
 import com.ngo.impact.dto.ApiResponse;
 import com.ngo.impact.dto.CategoryDTO;
+import com.ngo.impact.service.AuditLogService;
 import com.ngo.impact.service.CategoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.util.List;
 public class AdminCategoryController {
 
     private final CategoryService categoryService;
+    private final AuditLogService auditLogService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<CategoryDTO>>> listCategories() {
@@ -25,20 +27,29 @@ public class AdminCategoryController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
     public ResponseEntity<ApiResponse<CategoryDTO>> createCategory(@Valid @RequestBody CategoryDTO request) {
         CategoryDTO category = categoryService.createCategory(request);
+        auditLogService.logCurrentActor("CATEGORY_CREATED", "CATEGORY", String.valueOf(category.getId()),
+                "Created category: " + category.getName());
         return ResponseEntity.ok(ApiResponse.success("Category created successfully", category));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
     public ResponseEntity<ApiResponse<CategoryDTO>> updateCategory(@PathVariable Long id, @Valid @RequestBody CategoryDTO request) {
         CategoryDTO category = categoryService.updateCategory(id, request);
+        auditLogService.logCurrentActor("CATEGORY_UPDATED", "CATEGORY", String.valueOf(category.getId()),
+                "Updated category: " + category.getName());
         return ResponseEntity.ok(ApiResponse.success("Category updated successfully", category));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
     public ResponseEntity<ApiResponse<Void>> deleteCategory(@PathVariable Long id) {
         categoryService.deleteCategory(id);
+        auditLogService.logCurrentActor("CATEGORY_DELETED", "CATEGORY", String.valueOf(id),
+                "Deleted category #" + id);
         return ResponseEntity.ok(ApiResponse.success("Category deleted", null));
     }
 }

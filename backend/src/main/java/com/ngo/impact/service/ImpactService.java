@@ -225,18 +225,41 @@ public class ImpactService {
     }
 
     public Page<ContactMessageDTO> getContactMessages(String status, int page, int size) {
+        return getContactMessages(status, null, null, null, page, size);
+    }
+
+    public Page<ContactMessageDTO> getContactMessages(String status, String category, Boolean archived, String query, int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)), Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<ContactMessage> result = StringUtils.hasText(status)
-                ? contactMessageRepository.findByStatus(parseEnum(ContactMessage.Status.class, status, "message status"), pageable)
-                : contactMessageRepository.findAll(pageable);
-        return result.map(this::mapContactToDTO);
+        ContactMessage.Status parsedStatus = StringUtils.hasText(status)
+                ? parseEnum(ContactMessage.Status.class, status, "message status")
+                : null;
+        return contactMessageRepository.searchAdmin(
+                parsedStatus,
+                StringUtils.hasText(category) ? category.trim() : null,
+                archived,
+                StringUtils.hasText(query) ? query.trim() : null,
+                pageable
+        ).map(this::mapContactToDTO);
     }
 
     @Transactional
     public ContactMessageDTO updateContactStatus(Long id, String status) {
+        return updateContactMessage(id, status, null, null);
+    }
+
+    @Transactional
+    public ContactMessageDTO updateContactMessage(Long id, String status, String category, Boolean archived) {
         ContactMessage msg = contactMessageRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
-        msg.setStatus(parseEnum(ContactMessage.Status.class, status, "message status"));
+        if (StringUtils.hasText(status)) {
+            msg.setStatus(parseEnum(ContactMessage.Status.class, status, "message status"));
+        }
+        if (category != null) {
+            msg.setCategory(StringUtils.hasText(category) ? category.trim().toUpperCase(Locale.ROOT) : null);
+        }
+        if (archived != null) {
+            msg.setArchived(archived);
+        }
         return mapContactToDTO(contactMessageRepository.save(msg));
     }
 
@@ -247,7 +270,12 @@ public class ImpactService {
     // ---------------------------------------------------------------- Announcements
 
     public List<AnnouncementDTO> getActiveAnnouncements() {
-        return announcementRepository.findByActiveTrue().stream().map(this::mapAnnouncementToDTO).collect(Collectors.toList());
+        LocalDateTime now = LocalDateTime.now();
+        return announcementRepository.findByActiveTrue().stream()
+                .filter(a -> a.getStartsAt() == null || !now.isBefore(a.getStartsAt()))
+                .filter(a -> a.getEndsAt() == null || !now.isAfter(a.getEndsAt()))
+                .map(this::mapAnnouncementToDTO)
+                .collect(Collectors.toList());
     }
 
     public List<AnnouncementDTO> getAllAnnouncements() {
@@ -263,10 +291,15 @@ public class ImpactService {
         if (StringUtils.hasText(dto.getLinkUrl()) && !dto.getLinkUrl().startsWith("/") && !dto.getLinkUrl().startsWith("https://")) {
             throw new BadRequestException("Link must be a site path (e.g. /shop) or an https:// URL");
         }
+        if (dto.getStartsAt() != null && dto.getEndsAt() != null && dto.getEndsAt().isBefore(dto.getStartsAt())) {
+            throw new BadRequestException("Announcement end time cannot be before start time");
+        }
         a.setTitle(dto.getTitle().trim());
         a.setContent(dto.getContent());
         a.setLinkUrl(StringUtils.hasText(dto.getLinkUrl()) ? dto.getLinkUrl().trim() : null);
         a.setActive(dto.getActive() != null ? dto.getActive() : Boolean.TRUE);
+        a.setStartsAt(dto.getStartsAt());
+        a.setEndsAt(dto.getEndsAt());
         return mapAnnouncementToDTO(announcementRepository.save(a));
     }
 
@@ -345,13 +378,16 @@ public class ImpactService {
         return ContactMessageDTO.builder()
                 .id(m.getId()).name(m.getName()).email(m.getEmail()).phone(m.getPhone())
                 .subject(m.getSubject()).message(m.getMessage()).status(m.getStatus().name())
+                .category(m.getCategory() != null ? m.getCategory() : "GENERAL")
+                .archived(Boolean.TRUE.equals(m.getArchived()))
                 .createdAt(m.getCreatedAt()).build();
     }
 
     private AnnouncementDTO mapAnnouncementToDTO(Announcement a) {
         return AnnouncementDTO.builder()
                 .id(a.getId()).title(a.getTitle()).content(a.getContent()).linkUrl(a.getLinkUrl())
-                .active(a.getActive()).createdAt(a.getCreatedAt()).build();
+                .active(a.getActive()).startsAt(a.getStartsAt()).endsAt(a.getEndsAt())
+                .createdAt(a.getCreatedAt()).build();
     }
 
     private static String uniqueSlug(String source, Predicate<String> exists) {

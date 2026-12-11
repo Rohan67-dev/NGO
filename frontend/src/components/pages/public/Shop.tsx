@@ -73,17 +73,17 @@ export const Shop: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-[#E7D9C6] p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         <div>
-          <nav className="text-[11px] text-slate-400 mb-1" aria-label="Breadcrumb">
+          <nav className="text-[11px] text-[#8E786B] mb-1 font-medium" aria-label="Breadcrumb">
             Shop{activeCategory ? ` / ${activeCategory.name}` : ''}
           </nav>
-          <h1 className="text-2xl font-bold text-slate-900">{activeCategory ? activeCategory.name : 'NGO Impact Marketplace'}</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {activeCategory?.description || 'Handcrafted products made by the artisan communities the NGO works with.'}
+          <h1 className="text-2xl font-serif font-bold text-[#2C1A14]">{activeCategory ? activeCategory.name : 'Authentic Handicrafts Catalog'}</h1>
+          <p className="text-xs text-[#5A382C] mt-1">
+            {activeCategory?.description || 'Explore authentic handcrafted treasures made by skilled tribal artisans.'}
           </p>
         </div>
-        <div className="text-xs text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full font-semibold border border-emerald-200 whitespace-nowrap" aria-live="polite">
+        <div className="text-xs text-[#581612] bg-[#FAF5EE] px-4 py-1.5 rounded-full font-semibold border border-[#E7D9C6] whitespace-nowrap shadow-xs" aria-live="polite">
           {isLoading ? 'Loading…' : `${total} product${total === 1 ? '' : 's'}${filters.query ? ` for “${filters.query}”` : ''}`}
         </div>
       </div>

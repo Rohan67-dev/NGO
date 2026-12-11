@@ -12,4 +12,5 @@ import java.util.Optional;
 public interface ImpactStoryRepository extends JpaRepository<ImpactStory, Long> {
     Optional<ImpactStory> findBySlug(String slug);
     Page<ImpactStory> findByPublishedTrueOrderByPublishedAtDesc(Pageable pageable);
+    long countByPublishedTrue();
 }

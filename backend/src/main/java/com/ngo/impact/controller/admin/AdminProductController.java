@@ -5,7 +5,9 @@ import com.ngo.impact.dto.CatalogueImportResult;
 import com.ngo.impact.dto.CreateProductRequest;
 import com.ngo.impact.dto.ProductDTO;
 import com.ngo.impact.exception.BadRequestException;
+import com.ngo.impact.service.AuditLogService;
 import com.ngo.impact.service.CatalogueImportService;
+import com.ngo.impact.service.FileStorageService;
 import com.ngo.impact.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/products")
@@ -28,6 +31,24 @@ public class AdminProductController {
 
     private final ProductService productService;
     private final CatalogueImportService catalogueImportService;
+    private final FileStorageService fileStorageService;
+    private final AuditLogService auditLogService;
+
+    @PostMapping(value = "/upload-images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
+    public ResponseEntity<ApiResponse<List<String>>> uploadProductImages(
+            @RequestParam("files") List<MultipartFile> files) {
+        List<String> urls = fileStorageService.storeProductImages(files);
+        return ResponseEntity.ok(ApiResponse.success("Images uploaded successfully", urls));
+    }
+
+    @PostMapping(value = "/upload-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
+    public ResponseEntity<ApiResponse<String>> uploadProductImage(
+            @RequestParam("file") MultipartFile file) {
+        String url = fileStorageService.storeProductImage(file);
+        return ResponseEntity.ok(ApiResponse.success("Image uploaded successfully", url));
+    }
 
     @GetMapping
     public ResponseEntity<ApiResponse<Page<ProductDTO>>> listProducts(
@@ -48,23 +69,32 @@ public class AdminProductController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
     public ResponseEntity<ApiResponse<ProductDTO>> createProduct(@Valid @RequestBody CreateProductRequest request) {
         ProductDTO product = productService.createProduct(request);
+        auditLogService.logCurrentActor("PRODUCT_CREATED", "PRODUCT", String.valueOf(product.getId()),
+                "Created product " + product.getName() + " (SKU " + product.getSku() + ")");
         return ResponseEntity.ok(ApiResponse.success("Product created successfully", product));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
     public ResponseEntity<ApiResponse<ProductDTO>> updateProduct(@PathVariable Long id, @Valid @RequestBody CreateProductRequest request) {
         ProductDTO product = productService.updateProduct(id, request);
+        auditLogService.logCurrentActor("PRODUCT_UPDATED", "PRODUCT", String.valueOf(product.getId()),
+                "Updated product " + product.getName() + " (SKU " + product.getSku() + ", status=" + product.getStatus() + ")");
         return ResponseEntity.ok(ApiResponse.success("Product updated successfully", product));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
     public ResponseEntity<ApiResponse<Void>> deleteProduct(@PathVariable Long id) {
         boolean archived = productService.deleteProduct(id);
         String message = archived
                 ? "Product has order history, so it was archived (hidden from the shop) instead of deleted"
                 : "Product deleted successfully";
+        auditLogService.logCurrentActor(archived ? "PRODUCT_ARCHIVED" : "PRODUCT_DELETED",
+                "PRODUCT", String.valueOf(id), message);
         return ResponseEntity.ok(ApiResponse.success(message, null));
     }
 
@@ -73,9 +103,12 @@ public class AdminProductController {
      * Rows are matched on SKU; blank cells never overwrite existing values. Use dryRun=true to validate only.
      */
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
     public ResponseEntity<ApiResponse<CatalogueImportResult>> importCatalogue(
             @RequestParam("file") MultipartFile file,
-            @RequestParam(defaultValue = "false") boolean dryRun) throws IOException {
+            @RequestParam(defaultValue = "false") boolean dryRun,
+            @RequestParam(defaultValue = "false") boolean autoGenerateSkuFromSerial,
+            @RequestParam(required = false) String defaultCategory) throws IOException {
         if (file.isEmpty()) {
             throw new BadRequestException("Uploaded file is empty");
         }
@@ -84,13 +117,19 @@ public class AdminProductController {
             throw new BadRequestException("Only .csv files are supported. Export the spreadsheet as CSV (UTF-8) first.");
         }
         CatalogueImportResult result = catalogueImportService.importCsv(
-                new String(file.getBytes(), StandardCharsets.UTF_8), dryRun);
+                new String(file.getBytes(), StandardCharsets.UTF_8), dryRun, autoGenerateSkuFromSerial, defaultCategory);
+        if (!dryRun) {
+            auditLogService.logCurrentActor("CATALOGUE_IMPORTED", "PRODUCT", null,
+                    "CSV import: created=" + result.getCreated() + ", updated=" + result.getUpdated() + ", failed=" + result.getFailed());
+        }
         return ResponseEntity.ok(ApiResponse.success(dryRun ? "Dry run complete (nothing saved)" : "Import complete", result));
     }
 
     @GetMapping(value = "/export", produces = "text/csv")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'INVENTORY_MANAGER')")
     public ResponseEntity<byte[]> exportCatalogue() {
         byte[] csv = catalogueImportService.exportCsv().getBytes(StandardCharsets.UTF_8);
+        auditLogService.logCurrentActor("CATALOGUE_EXPORTED", "PRODUCT", null, "Exported product catalogue CSV");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"catalogue-export.csv\"")
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))

@@ -10,6 +10,8 @@ import java.util.Optional;
 @Repository
 public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     Optional<Campaign> findBySlug(String slug);
+    Optional<Campaign> findByTitleIgnoreCase(String title);
     List<Campaign> findByStatus(Campaign.Status status);
     List<Campaign> findByFeaturedTrueAndStatus(Campaign.Status status);
+    long countByStatus(Campaign.Status status);
 }

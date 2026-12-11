@@ -35,14 +35,10 @@ export const Login: React.FC = () => {
     }
   };
 
-  const autoFillDemo = (type: 'customer' | 'admin') => {
-    if (type === 'customer') {
-      setEmail('customer@ngo.org');
-      setPassword('customer123');
-    } else {
-      setEmail('admin@ngo.org');
-      setPassword('admin123');
-    }
+  const autoFillCustomerDemo = () => {
+    if (!import.meta.env.DEV) return;
+    setEmail('customer@ngo.org');
+    setPassword('customer123');
   };
 
   return (
@@ -56,18 +52,17 @@ export const Login: React.FC = () => {
           <p className="text-xs text-slate-500">Access your account, cart and order history.</p>
         </div>
 
-        {/* Demo accounts exist only when the demo data seed is enabled (APP_SEED_DEMO_DATA=true). */}
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-2">
-          <span className="text-[11px] font-bold text-slate-600 block uppercase tracking-wider">Demo accounts (development data)</span>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => autoFillDemo('customer')} className="flex-1 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold py-1.5 rounded-xl transition-all">
-              Customer Demo
-            </button>
-            <button type="button" onClick={() => autoFillDemo('admin')} className="flex-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-1.5 rounded-xl transition-all">
-              Admin Demo
-            </button>
+        {/* Development-only quick fill helper; tree-shaken out of production storefront bundles. */}
+        {import.meta.env.DEV && (
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center space-y-2">
+            <span className="text-[11px] font-bold text-slate-600 block uppercase tracking-wider">Demo customer account (development data)</span>
+            <div className="flex gap-2">
+              <button type="button" onClick={autoFillCustomerDemo} className="flex-1 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold py-1.5 rounded-xl transition-all">
+                Customer Demo
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {errorMsg && (
           <div className="bg-red-50 text-red-700 text-xs p-3 rounded-xl border border-red-200 font-medium" role="alert">

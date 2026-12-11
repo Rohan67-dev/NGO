@@ -1,6 +1,43 @@
-node_modules/
-frontend/dist/
-backend/target/
-backend/data/
+# Environment & Secrets
 .env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
+# Dependencies & Build Outputs
+node_modules/
+**/node_modules/
+dist/
+build/
+frontend/dist/
+admin-portal/dist/
+backend/target/
+coverage/
+
+# Local Databases, Backups & Runtime Uploads
+backend/data/
+backend/data_backup/
+backend/uploads/
+*.mv.db
+*.trace.db
+*.lock.db
+*.h2.db
+
+# Logs, Tooling & OS Files
 *.log
+.neon
+.vscode/
+.idea/
+*.iml
+.freebuff/
+.DS_Store
+Thumbs.db

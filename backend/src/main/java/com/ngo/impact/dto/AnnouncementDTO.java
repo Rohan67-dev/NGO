@@ -24,5 +24,7 @@ public class AnnouncementDTO {
     @Size(max = 255)
     private String linkUrl;
     private Boolean active;
+    private LocalDateTime startsAt;
+    private LocalDateTime endsAt;
     private LocalDateTime createdAt;
 }

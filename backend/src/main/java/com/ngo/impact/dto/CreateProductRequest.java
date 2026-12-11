@@ -59,4 +59,8 @@ public class CreateProductRequest {
     private String dimensions;
     private String colour;
     private String listingStatus;
+    private String seoTitle;
+    private String seoDescription;
+    private String seoKeywords;
+    private String tags;
 }

@@ -25,10 +25,10 @@ import java.util.*;
 /**
  * Repeatable, non-destructive catalogue import.
  * <ul>
+ *   <li>Automatically locates the spreadsheet header row (skipping leading title/summary rows).</li>
  *   <li>Rows are matched on SKU. Existing products are updated; blank cells never overwrite stored values.</li>
- *   <li>New products need SKU, title, price and category. Missing stock is imported as 0 (not purchasable) and reported.</li>
+ *   <li>Only valid image URLs/paths are stored as ProductImages so placeholder text never breaks storefront images.</li>
  *   <li>Columns without a dedicated field are preserved verbatim in {@code extraAttributes}.</li>
- *   <li>Nothing is invented: rows that cannot be mapped confidently are reported as errors and skipped.</li>
  * </ul>
  */
 @Service
@@ -37,10 +37,10 @@ import java.util.*;
 public class CatalogueImportService {
 
     /** Canonical field -> accepted header spellings (compared after lower-casing and stripping non-alphanumerics). */
-    private static final Map<String, List<String>> HEADER_ALIASES = new LinkedHashMap<>();
+    static final Map<String, List<String>> HEADER_ALIASES = new LinkedHashMap<>();
 
     static {
-        HEADER_ALIASES.put("sku", List.of("sku", "skucode", "skuid", "sellersku"));
+        HEADER_ALIASES.put("sku", List.of("sku", "skucode", "skuid", "sellersku", "skumarkedatamazoneawpxx", "skumarkedatamazonawpxx", "amazonsku", "amazonesku", "amazonskuref"));
         HEADER_ALIASES.put("name", List.of("producttitle", "title", "productname", "name", "itemname"));
         HEADER_ALIASES.put("sourceSerialNo", List.of("srno", "sno", "serialno", "serialnumber", "slno", "sr", "srnumber"));
         HEADER_ALIASES.put("brand", List.of("brand", "brandname"));
@@ -49,16 +49,20 @@ public class CatalogueImportService {
         HEADER_ALIASES.put("gstRate", List.of("gst", "gstrate", "gstpercent", "gstpercentage", "taxrate"));
         HEADER_ALIASES.put("price", List.of("sellingprice", "price", "mrp", "sp", "saleprice"));
         HEADER_ALIASES.put("discountPrice", List.of("discountprice", "offerprice", "discountedprice"));
-        HEADER_ALIASES.put("description", List.of("description", "productdescription", "details"));
+        HEADER_ALIASES.put("description", List.of("description", "productdescription", "productdiscription", "details"));
         HEADER_ALIASES.put("shortDescription", List.of("shortdescription", "summary"));
-        HEADER_ALIASES.put("dimensions", List.of("size", "dimensions", "dimension", "sizedimensions"));
-        HEADER_ALIASES.put("material", List.of("material", "materials"));
-        HEADER_ALIASES.put("colour", List.of("colour", "color", "colouroption", "coloroption", "colours", "colors"));
-        HEADER_ALIASES.put("images", List.of("image", "images", "imageurl", "imageurls", "imagelink", "imagelinks", "productimage", "photo"));
-        HEADER_ALIASES.put("listingStatus", List.of("listingstatus", "uploadstatus", "marketplacestatus", "uploaded", "listed"));
+        HEADER_ALIASES.put("dimensions", List.of("size", "dimensions", "dimension", "sizedimensions", "lengthinches", "length"));
+        HEADER_ALIASES.put("material", List.of("material", "materials", "materialspecificationmaterials"));
+        HEADER_ALIASES.put("colour", List.of("colour", "color", "colouroption", "coloroption", "colours", "colors", "homecoloroptionmulticolor"));
+        HEADER_ALIASES.put("images", List.of("image", "images", "imageurl", "imageurls", "imagelink", "imagelinks", "productimage", "photo", "attacheproductoneimagetoidetify", "productpagetoidentify"));
+        HEADER_ALIASES.put("listingStatus", List.of("listingstatus", "uploadstatus", "marketplacestatus", "uploaded", "listed", "amazoneuploadstatus1", "amazonuploadstatus1", "amazoneuploadstatus", "amazonuploadstatus"));
         HEADER_ALIASES.put("category", List.of("category", "categoryname", "producttype"));
         HEADER_ALIASES.put("stockQuantity", List.of("stock", "stockquantity", "quantity", "qty", "inventory", "availablequantity"));
         HEADER_ALIASES.put("impactDescription", List.of("impactdescription", "impact"));
+        HEADER_ALIASES.put("seoTitle", List.of("seotitle", "metatitle"));
+        HEADER_ALIASES.put("seoDescription", List.of("seodescription", "metadescription"));
+        HEADER_ALIASES.put("seoKeywords", List.of("seokeywords", "keywords"));
+        HEADER_ALIASES.put("tags", List.of("tags", "producttags"));
     }
 
     private final ProductRepository productRepository;
@@ -69,18 +73,24 @@ public class CatalogueImportService {
 
     @Transactional
     public CatalogueImportResult importCsv(String csv, boolean dryRun) {
+        return importCsv(csv, dryRun, false, null);
+    }
+
+    @Transactional
+    public CatalogueImportResult importCsv(String csv, boolean dryRun, boolean autoGenerateSkuFromSerial, String defaultCategory) {
         List<List<String>> rows = CsvParser.parse(stripBom(csv));
         if (rows.isEmpty()) {
             throw new BadRequestException("The CSV file has no header row");
         }
 
-        List<String> headers = rows.get(0);
+        int headerIdx = findHeaderRowIndex(rows);
+        List<String> headers = rows.get(headerIdx);
         Map<String, Integer> fieldIndex = new HashMap<>();
         Map<Integer, String> extraIndex = new LinkedHashMap<>();
         CatalogueImportResult result = CatalogueImportResult.builder().dryRun(dryRun).build();
 
         for (int i = 0; i < headers.size(); i++) {
-            String header = headers.get(i).trim();
+            String header = cleanHeader(headers.get(i));
             if (header.isEmpty()) continue;
             String field = canonicalField(header);
             if (field != null && !fieldIndex.containsKey(field)) {
@@ -95,16 +105,42 @@ public class CatalogueImportService {
             throw new BadRequestException("The CSV must have a SKU column (accepted headers: SKU, SKU Code, Seller SKU)");
         }
 
+        int skuCol = fieldIndex.get("sku");
+        String skuHeader = cleanHeader(headers.get(skuCol));
+        String skuPrefix = detectSkuPrefix(skuHeader);
+        boolean allTrailingEmpty = true;
+        int skuSpanEnd = skuCol + 1;
+        while (skuSpanEnd < headers.size()) {
+            if (!cleanHeader(headers.get(skuSpanEnd)).isEmpty()) {
+                allTrailingEmpty = false;
+                break;
+            }
+            skuSpanEnd++;
+        }
+        if (allTrailingEmpty) skuSpanEnd = Integer.MAX_VALUE;
+
         Set<String> seenSkus = new HashSet<>();
+        Set<String> usedSlugs = new HashSet<>();
         Map<String, Category> newCategories = new HashMap<>();
 
-        for (int r = 1; r < rows.size(); r++) {
+        for (int r = headerIdx + 1; r < rows.size(); r++) {
             List<String> row = rows.get(r);
-            int rowNumber = r + 1; // 1-based including header, matches spreadsheet row numbers
+            int rowNumber = r + 1;
             if (row.stream().allMatch(c -> c == null || c.isBlank())) continue;
-            result.setTotalRows(result.getTotalRows() + 1);
+            if (isTrailingSummaryRow(row, fieldIndex)) continue;
 
-            String sku = cell(row, fieldIndex, "sku");
+            result.setTotalRows(result.getTotalRows() + 1);
+            List<String> horizontalSkus = extractHorizontalSkus(row, skuCol, skuSpanEnd, skuPrefix);
+            String sku = horizontalSkus.isEmpty() ? null : horizontalSkus.get(0);
+            String serial = cell(row, fieldIndex, "sourceSerialNo");
+            if (sku == null && autoGenerateSkuFromSerial && serial != null) {
+                String digits = serial.replaceAll("[^0-9]", "");
+                sku = digits.isEmpty() && serial.trim().matches("\\d+")
+                        ? "WH-SL-" + serial.trim()
+                        : (!digits.isEmpty() && serial.trim().matches("\\d+")
+                        ? String.format(Locale.ROOT, "WH-SL-%03d", Integer.parseInt(digits))
+                        : "WH-SL-" + serial.trim().replaceAll("\\s+", "-").toUpperCase(Locale.ROOT));
+            }
             try {
                 if (sku == null) {
                     throw new RowException("Missing SKU");
@@ -114,15 +150,17 @@ public class CatalogueImportService {
                 }
 
                 Optional<Product> existingOpt = productRepository.findBySku(sku);
-                // Detach so a row that fails validation half-way can never be flushed by dirty checking
                 existingOpt.ifPresent(entityManager::detach);
                 boolean isNew = existingOpt.isEmpty();
-                Product product = existingOpt.orElseGet(() -> Product.builder()
-                        .sku(sku)
-                        .status(Product.Status.ACTIVE)
-                        .featured(false)
-                        .images(new ArrayList<>())
-                        .build());
+                final String resolvedSku = sku;
+                Product product = isNew
+                        ? Product.builder()
+                                .sku(resolvedSku)
+                                .status(Product.Status.ACTIVE)
+                                .featured(false)
+                                .images(new ArrayList<>())
+                                .build()
+                        : existingOpt.get();
 
                 String name = cell(row, fieldIndex, "name");
                 BigDecimal price = parseMoney(cell(row, fieldIndex, "price"), "price");
@@ -130,6 +168,10 @@ public class CatalogueImportService {
                 BigDecimal gst = parsePercent(cell(row, fieldIndex, "gstRate"));
                 Integer stock = parseInteger(cell(row, fieldIndex, "stockQuantity"));
                 String categoryName = cell(row, fieldIndex, "category");
+                if (categoryName == null && isNew) {
+                    if (StringUtils.hasText(defaultCategory)) categoryName = defaultCategory.trim();
+                    else if (cell(row, fieldIndex, "brand") != null) categoryName = cell(row, fieldIndex, "brand");
+                }
 
                 if (isNew) {
                     if (name == null) throw new RowException("Missing product title for a new product");
@@ -156,6 +198,13 @@ public class CatalogueImportService {
                 setIfPresent(row, fieldIndex, "colour", product::setColour);
                 setIfPresent(row, fieldIndex, "listingStatus", product::setListingStatus);
                 setIfPresent(row, fieldIndex, "impactDescription", product::setImpactDescription);
+                setIfPresent(row, fieldIndex, "seoTitle", product::setSeoTitle);
+                setIfPresent(row, fieldIndex, "seoDescription", product::setSeoDescription);
+                setIfPresent(row, fieldIndex, "seoKeywords", product::setSeoKeywords);
+                setIfPresent(row, fieldIndex, "tags", product::setTags);
+                if (!horizontalSkus.isEmpty()) {
+                    product.setAmazonSkus(String.join(", ", horizontalSkus));
+                }
 
                 if (stock != null) {
                     if (stock < 0) throw new RowException("Stock cannot be negative");
@@ -170,21 +219,22 @@ public class CatalogueImportService {
                     product.setCategory(resolveCategory(categoryName, dryRun, newCategories, result));
                 }
 
-                List<String> imageUrls = splitImages(cell(row, fieldIndex, "images"));
-                if (!imageUrls.isEmpty()) {
-                    List<String> invalid = imageUrls.stream().filter(u -> !looksLikeImageReference(u)).toList();
-                    if (!invalid.isEmpty()) {
-                        result.getWarnings().add(new RowMessage(rowNumber, sku,
-                                "Image reference(s) are not URLs or /paths and were kept as-is: " + invalid));
-                    }
+                List<String> rawImages = splitImages(cell(row, fieldIndex, "images"));
+                List<String> validImages = rawImages.stream().filter(CatalogueImportService::looksLikeImageReference).toList();
+                List<String> invalidImages = rawImages.stream().filter(u -> !looksLikeImageReference(u)).toList();
+                if (!invalidImages.isEmpty()) {
+                    result.getWarnings().add(new RowMessage(rowNumber, sku,
+                            "Non-URL image reference ignored for storefront safety: " + invalidImages));
+                }
+                if (!validImages.isEmpty()) {
                     product.getImages().clear();
                     int order = 0;
-                    for (String url : imageUrls) {
+                    for (String url : validImages) {
                         product.getImages().add(ProductImage.builder().product(product).imageUrl(url)
                                 .altText(product.getName()).sortOrder(order++).build());
                     }
                 } else if (isNew) {
-                    result.getWarnings().add(new RowMessage(rowNumber, sku, "No product image in the file"));
+                    result.getWarnings().add(new RowMessage(rowNumber, sku, "No valid product image URL in the file (storefront uses placeholder)"));
                 }
 
                 if (!extraIndex.isEmpty()) {
@@ -197,7 +247,7 @@ public class CatalogueImportService {
                 }
 
                 if (isNew) {
-                    product.setSlug(productService.uniqueSlug(product.getName(), null));
+                    product.setSlug(uniqueBatchSlug(product.getName(), usedSlugs));
                 }
                 ProductService.syncStockStatus(product);
 
@@ -213,7 +263,6 @@ public class CatalogueImportService {
         }
 
         if (dryRun) {
-            // Belt and braces: a dry run must never persist anything
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
         }
         log.info("Catalogue import (dryRun={}): {} rows, {} created, {} updated, {} failed",
@@ -239,7 +288,49 @@ public class CatalogueImportService {
         return sb.toString();
     }
 
-    private Category resolveCategory(String name, boolean dryRun, Map<String, Category> newCategories, CatalogueImportResult result) {
+    String uniqueBatchSlug(String name, Set<String> usedSlugs) {
+        String base = SlugUtil.slugify(name);
+        if (base.isEmpty()) base = "product";
+        String candidate = productService.uniqueSlug(base, null);
+        int counter = 2;
+        while (!usedSlugs.add(candidate)) {
+            candidate = productService.uniqueSlug(base + "-" + counter++, null);
+        }
+        return candidate;
+    }
+
+    /** Detects the spreadsheet header row even when leading title or count rows appear above it. */
+    static int findHeaderRowIndex(List<List<String>> rows) {
+        int limit = Math.min(rows.size(), 10);
+        int bestIdx = 0;
+        int bestMatches = -1;
+        for (int i = 0; i < limit; i++) {
+            List<String> candidate = rows.get(i);
+            int matches = 0;
+            for (String cell : candidate) {
+                if (canonicalField(cleanHeader(cell)) != null) matches++;
+            }
+            if (matches > bestMatches) {
+                bestMatches = matches;
+                bestIdx = i;
+            }
+        }
+        return bestMatches >= 2 ? bestIdx : 0;
+    }
+
+    /** Skips spreadsheet footer summary lines (e.g. Done/Pending counts) that lack product identity. */
+    static boolean isTrailingSummaryRow(List<String> row, Map<String, Integer> fieldIndex) {
+        String name = cell(row, fieldIndex, "name");
+        String serial = cell(row, fieldIndex, "sourceSerialNo");
+        String sku = cell(row, fieldIndex, "sku");
+        return name == null && serial == null && sku == null;
+    }
+
+    static String cleanHeader(String raw) {
+        return raw == null ? "" : raw.replaceAll("[\\r\\n]+", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    Category resolveCategory(String name, boolean dryRun, Map<String, Category> newCategories, CatalogueImportResult result) {
         String key = name.trim().toLowerCase(Locale.ROOT);
         if (newCategories.containsKey(key)) return newCategories.get(key);
         Optional<Category> existing = categoryRepository.findByNameIgnoreCase(name.trim());
@@ -250,21 +341,21 @@ public class CatalogueImportService {
         if (category == null) {
             category = Category.builder().name(name.trim()).slug(slug).active(true).build();
             if (!dryRun) category = categoryRepository.save(category);
-            result.getCreatedCategories().add(name.trim());
+            if (result != null) result.getCreatedCategories().add(name.trim());
         }
         newCategories.put(key, category);
         return category;
     }
 
     static String canonicalField(String header) {
-        String key = header.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        String key = cleanHeader(header).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         for (Map.Entry<String, List<String>> e : HEADER_ALIASES.entrySet()) {
             if (e.getValue().contains(key)) return e.getKey();
         }
         return null;
     }
 
-    private static String cell(List<String> row, Map<String, Integer> index, String field) {
+    static String cell(List<String> row, Map<String, Integer> index, String field) {
         Integer i = index.get(field);
         if (i == null || i >= row.size()) return null;
         String v = row.get(i).trim();
@@ -276,7 +367,7 @@ public class CatalogueImportService {
         if (v != null) setter.accept(v);
     }
 
-    private static BigDecimal parseMoney(String raw, String label) {
+    static BigDecimal parseMoney(String raw, String label) {
         if (raw == null) return null;
         String cleaned = raw.replaceAll("(?i)rs\\.?|inr|₹|,|\\s", "");
         try {
@@ -288,12 +379,11 @@ public class CatalogueImportService {
         }
     }
 
-    private static BigDecimal parsePercent(String raw) {
+    static BigDecimal parsePercent(String raw) {
         if (raw == null) return null;
         String cleaned = raw.replace("%", "").trim();
         try {
             BigDecimal v = new BigDecimal(cleaned);
-            // A value like 0.05 is a fraction; store percentages consistently (5.00)
             if (v.compareTo(BigDecimal.ONE) < 0 && v.signum() > 0) v = v.movePointRight(2);
             if (v.signum() < 0 || v.compareTo(new BigDecimal("100")) > 0) throw new RowException("GST rate out of range: " + raw);
             return v;
@@ -302,7 +392,7 @@ public class CatalogueImportService {
         }
     }
 
-    private static Integer parseInteger(String raw) {
+    static Integer parseInteger(String raw) {
         if (raw == null) return null;
         try {
             return new BigDecimal(raw.replace(",", "").trim()).intValueExact();
@@ -321,11 +411,59 @@ public class CatalogueImportService {
         return out;
     }
 
-    private static boolean looksLikeImageReference(String s) {
+    static boolean looksLikeImageReference(String s) {
         return s.startsWith("http://") || s.startsWith("https://") || s.startsWith("/");
     }
 
-    private Map<String, String> readExtras(String json) {
+    /** Detects a SKU prefix pattern such as "(AWP_XX)" from a column header, defaulting to "AWP_". */
+    static String detectSkuPrefix(String header) {
+        if (header == null) return "AWP_";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\(([A-Za-z]+[-_])XX\\)", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(header);
+        if (m.find()) {
+            return m.group(1).toUpperCase(Locale.ROOT);
+        }
+        return "AWP_";
+    }
+
+    /**
+     * Converts numeric spreadsheet SKU suffixes (e.g. "14", "14.0", "awp_14") to canonical Amazon SKU strings
+     * (e.g. "AWP_14"), while preserving explicit non-numeric SKUs such as "NGO-BAG-001".
+     */
+    static String normalizeAmazonSkuToken(String raw, String prefix) {
+        if (raw == null) return null;
+        String t = raw.trim();
+        if (t.isEmpty()) return null;
+        if (t.matches("^\\d+(?:\\.0+)?$")) {
+            int dot = t.indexOf('.');
+            String digits = dot >= 0 ? t.substring(0, dot) : t;
+            return (prefix != null ? prefix : "AWP_") + digits;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(awp)[_\\-\\s]*(\\d+)$", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(t);
+        if (m.matches()) {
+            return "AWP_" + m.group(2);
+        }
+        return t;
+    }
+
+    /** Extracts and normalizes all unique SKU values from [skuStartCol, skuEndCol) across a single spreadsheet row. */
+    static List<String> extractHorizontalSkus(List<String> row, int skuStartCol, int skuEndCol, String prefix) {
+        if (skuStartCol < 0 || skuStartCol >= row.size()) return List.of();
+        int end = Math.min(row.size(), Math.max(skuStartCol + 1, skuEndCol));
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (int c = skuStartCol; c < end; c++) {
+            String cellVal = row.get(c);
+            if (cellVal == null || cellVal.isBlank()) continue;
+            for (String part : cellVal.split("[,;|\\n]")) {
+                String norm = normalizeAmazonSkuToken(part, prefix);
+                if (norm != null) out.add(norm);
+            }
+        }
+        return new ArrayList<>(out);
+    }
+
+    Map<String, String> readExtras(String json) {
         if (!StringUtils.hasText(json)) return new LinkedHashMap<>();
         try {
             return objectMapper.readValue(json, new TypeReference<LinkedHashMap<String, String>>() {});
@@ -334,7 +472,7 @@ public class CatalogueImportService {
         }
     }
 
-    private static String stripBom(String s) {
+    static String stripBom(String s) {
         return s != null && s.startsWith("\uFEFF") ? s.substring(1) : s;
     }
 
@@ -342,7 +480,7 @@ public class CatalogueImportService {
         return o == null ? "" : o.toString();
     }
 
-    private static class RowException extends RuntimeException {
+    static class RowException extends RuntimeException {
         RowException(String message) {
             super(message);
         }

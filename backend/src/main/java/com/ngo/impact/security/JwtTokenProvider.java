@@ -25,28 +25,52 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(Authentication authentication) {
-        UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+        return generateToken((UserPrincipal) authentication.getPrincipal(), "STORE", jwtExpirationInMs);
+    }
 
+    public String generateAdminToken(UserPrincipal userPrincipal, long expirationMs) {
+        return generateToken(userPrincipal, "ADMIN", expirationMs);
+    }
+
+    private String generateToken(UserPrincipal userPrincipal, String portal, long expirationMs) {
         Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationInMs);
+        Date expiryDate = new Date(now.getTime() + expirationMs);
 
         return Jwts.builder()
                 .setSubject(Long.toString(userPrincipal.getId()))
                 .claim("email", userPrincipal.getEmail())
-                .setIssuedAt(new Date())
+                .claim("tv", userPrincipal.getTokenVersion())
+                .claim("portal", portal)
+                .setIssuedAt(now)
                 .setExpiration(expiryDate)
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
 
     public Long getUserIdFromJWT(String token) {
-        Claims claims = Jwts.parserBuilder()
+        return Long.parseLong(parseClaims(token).getSubject());
+    }
+
+    public Integer getTokenVersionFromJWT(String token) {
+        Object tv = parseClaims(token).get("tv");
+        return tv instanceof Number n ? n.intValue() : null;
+    }
+
+    public Date getExpirationFromJWT(String token) {
+        return parseClaims(token).getExpiration();
+    }
+
+    public String getPortalFromJWT(String token) {
+        Object portal = parseClaims(token).get("portal");
+        return portal != null ? portal.toString() : null;
+    }
+
+    private Claims parseClaims(String token) {
+        return Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
-
-        return Long.parseLong(claims.getSubject());
     }
 
     public boolean validateToken(String authToken) {

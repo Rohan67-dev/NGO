@@ -41,7 +41,12 @@ public class ProductDTO {
     private String dimensions;
     private String colour;
     private String listingStatus;
+    private String amazonSkus;
     /** Additional source-catalogue columns preserved verbatim. */
     private Map<String, String> extraAttributes;
+    private String seoTitle;
+    private String seoDescription;
+    private String seoKeywords;
+    private String tags;
     private LocalDateTime createdAt;
 }

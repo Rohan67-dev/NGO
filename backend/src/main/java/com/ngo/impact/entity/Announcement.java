@@ -31,6 +31,10 @@ public class Announcement {
     @Column(nullable = false)
     private Boolean active = true;
 
+    /** Optional publication window; null means unrestricted. */
+    private LocalDateTime startsAt;
+    private LocalDateTime endsAt;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 }

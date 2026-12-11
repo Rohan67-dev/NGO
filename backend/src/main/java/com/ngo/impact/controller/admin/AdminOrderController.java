@@ -3,13 +3,17 @@ package com.ngo.impact.controller.admin;
 import com.ngo.impact.dto.ApiResponse;
 import com.ngo.impact.dto.OrderDTO;
 import com.ngo.impact.dto.OrderStatusUpdateRequest;
+import com.ngo.impact.service.AuditLogService;
 import com.ngo.impact.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/admin/orders")
@@ -18,15 +22,18 @@ import org.springframework.web.bind.annotation.*;
 public class AdminOrderController {
 
     private final OrderService orderService;
+    private final AuditLogService auditLogService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<Page<OrderDTO>>> getAllOrders(
             @RequestParam(required = false) String orderStatus,
             @RequestParam(required = false) String paymentStatus,
             @RequestParam(required = false) String query,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "15") int size) {
-        Page<OrderDTO> orders = orderService.searchOrdersAdmin(orderStatus, paymentStatus, query, page, size);
+        Page<OrderDTO> orders = orderService.searchOrdersAdmin(orderStatus, paymentStatus, query, from, to, page, size);
         return ResponseEntity.ok(ApiResponse.success(orders));
     }
 
@@ -36,10 +43,14 @@ public class AdminOrderController {
     }
 
     @PutMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'DISPATCHER')")
     public ResponseEntity<ApiResponse<OrderDTO>> updateOrderStatus(
             @PathVariable Long id,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
         OrderDTO updatedOrder = orderService.updateOrderStatus(id, request.getOrderStatus(), request.getTrackingNumber(), request.getShippingCarrier());
+        auditLogService.logCurrentActor("ORDER_STATUS_UPDATED", "ORDER", updatedOrder.getOrderNumber(),
+                "Order " + updatedOrder.getOrderNumber() + " -> " + updatedOrder.getOrderStatus()
+                        + (updatedOrder.getTrackingNumber() != null ? " (tracking: " + updatedOrder.getTrackingNumber() + ")" : ""));
         return ResponseEntity.ok(ApiResponse.success("Order status updated successfully", updatedOrder));
     }
 }

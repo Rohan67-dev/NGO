@@ -1,0 +1,120 @@
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { FileSpreadsheet, FileText } from 'lucide-react';
+import { adminApi, getErrorMessage } from '../../api/adminApi';
+import { AnnualPerformanceReport } from '../../types';
+import { toast } from '../../store/useToastStore';
+import { formatDateTime, formatINR } from '../../lib/format';
+import { useAdminAuthStore } from '../../store/useAdminAuthStore';
+
+export const AnnualRoiTab: React.FC = () => {
+  const canManage = useAdminAuthStore((s) => s.hasPermission('OPERATIONS_MANAGE'));
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [form, setForm] = useState({
+    roiSummary: '',
+    featureUpgrades: '',
+    technologyUpgrades: '',
+    platformImprovements: '',
+    performanceImprovements: '',
+    futureRequirements: '',
+  });
+  const [saving, setSaving] = useState(false);
+
+  const { data: reports, refetch } = useQuery<AnnualPerformanceReport[]>({
+    queryKey: ['ops-annual-reports'],
+    queryFn: async () => (await adminApi.get('/admin/operations/annual-reports')).data.data,
+  });
+
+  const generate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await adminApi.post('/admin/operations/annual-reports/generate', {
+        reportYear: parseInt(year, 10),
+        ...form,
+      });
+      toast.success(`Annual report generated for ${year}`);
+      refetch();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const exportFile = async (reportYear: number, format: 'pdf' | 'xlsx') => {
+    try {
+      const res = await adminApi.get(`/admin/operations/annual-reports/${reportYear}/export`, {
+        params: { format },
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data as Blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `annual-roi-report-${reportYear}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
+      {canManage && (
+        <form onSubmit={generate} className="admin-card p-6 space-y-3 h-fit">
+          <h2 className="text-sm font-bold text-white">Generate Yearly Performance &amp; ROI Report</h2>
+          <p className="text-[11px] text-slate-400">Aggregates real revenue, orders, customers, campaigns, SEO readiness, and maintenance records for the selected year.</p>
+          <div><label className="admin-label">Report Year</label><input required type="number" min="2020" max="2100" value={year} onChange={(e) => setYear(e.target.value)} className="admin-input" /></div>
+          <div><label className="admin-label">ROI &amp; Project Impact Summary</label><textarea rows={2} value={form.roiSummary} onChange={(e) => setForm({ ...form, roiSummary: e.target.value })} className="admin-input" /></div>
+          <div><label className="admin-label">Feature Upgrades Recommended</label><textarea rows={2} value={form.featureUpgrades} onChange={(e) => setForm({ ...form, featureUpgrades: e.target.value })} className="admin-input" /></div>
+          <div><label className="admin-label">Technology Upgrades</label><textarea rows={2} value={form.technologyUpgrades} onChange={(e) => setForm({ ...form, technologyUpgrades: e.target.value })} className="admin-input" /></div>
+          <div><label className="admin-label">Platform Improvements</label><textarea rows={2} value={form.platformImprovements} onChange={(e) => setForm({ ...form, platformImprovements: e.target.value })} className="admin-input" /></div>
+          <div><label className="admin-label">Performance Improvements</label><textarea rows={2} value={form.performanceImprovements} onChange={(e) => setForm({ ...form, performanceImprovements: e.target.value })} className="admin-input" /></div>
+          <div><label className="admin-label">Future Development Requirements</label><textarea rows={2} value={form.futureRequirements} onChange={(e) => setForm({ ...form, futureRequirements: e.target.value })} className="admin-input" /></div>
+          <button type="submit" disabled={saving} className="w-full admin-btn-primary">{saving ? 'Generating…' : 'Generate & Save Snapshot'}</button>
+        </form>
+      )}
+
+      <div className={`${canManage ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-4`}>
+        {(reports || []).length === 0 && <div className="admin-card p-6 text-slate-500">No annual performance reports generated yet.</div>}
+        {(reports || []).map((r) => (
+          <div key={r.id} className="admin-card p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-white">Annual Performance &amp; ROI — {r.reportYear}</h3>
+                <p className="text-[11px] text-slate-400">Generated by {r.generatedByEmail} · {formatDateTime(r.updatedAt)}</p>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => exportFile(r.reportYear, 'xlsx')} className="admin-btn-secondary py-1.5 px-3 flex items-center gap-1">
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> Excel
+                </button>
+                <button onClick={() => exportFile(r.reportYear, 'pdf')} className="admin-btn-primary py-1.5 px-3 flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5" /> PDF
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><p className="text-slate-500">Revenue</p><p className="text-base font-bold text-emerald-400">{formatINR(r.totalRevenue, 0)}</p></div>
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><p className="text-slate-500">Orders (Paid)</p><p className="text-base font-bold text-white">{r.totalOrders} ({r.paidOrders})</p></div>
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><p className="text-slate-500">New Customers</p><p className="text-base font-bold text-sky-400">{r.newCustomers}</p></div>
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><p className="text-slate-500">SEO / Maint.</p><p className="text-base font-bold text-amber-400">{r.seoReadinessPercent}% · {r.maintenanceCompleted} fixed</p></div>
+            </div>
+
+            <p className="text-[11px] text-slate-400">Traffic / Search Analytics: <strong className="text-slate-200">{r.trafficAnalyticsStatus}</strong></p>
+
+            {r.roiSummary && <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><p className="font-bold text-white mb-1">ROI Summary</p><p className="text-slate-300">{r.roiSummary}</p></div>}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+              {r.featureUpgrades && <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><strong className="text-amber-300">Feature Upgrades:</strong> <span className="text-slate-300">{r.featureUpgrades}</span></div>}
+              {r.technologyUpgrades && <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><strong className="text-amber-300">Technology Upgrades:</strong> <span className="text-slate-300">{r.technologyUpgrades}</span></div>}
+              {r.platformImprovements && <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><strong className="text-amber-300">Platform Improvements:</strong> <span className="text-slate-300">{r.platformImprovements}</span></div>}
+              {r.performanceImprovements && <div className="p-3 rounded-xl bg-slate-950 border border-slate-800"><strong className="text-amber-300">Performance Improvements:</strong> <span className="text-slate-300">{r.performanceImprovements}</span></div>}
+              {r.futureRequirements && <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 md:col-span-2"><strong className="text-amber-300">Future Development:</strong> <span className="text-slate-300">{r.futureRequirements}</span></div>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

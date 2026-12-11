@@ -19,5 +19,7 @@ public class ContactMessageDTO {
     private String subject;
     private String message;
     private String status;
+    private String category;
+    private Boolean archived;
     private LocalDateTime createdAt;
 }

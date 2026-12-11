@@ -21,6 +21,7 @@ public class UserPrincipal implements UserDetails {
     private String password;
     private Collection<? extends GrantedAuthority> authorities;
     private boolean active;
+    private int tokenVersion;
 
     public static UserPrincipal create(User user) {
         GrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + user.getRole().name());
@@ -31,7 +32,8 @@ public class UserPrincipal implements UserDetails {
                 user.getEmail(),
                 user.getPasswordHash(),
                 Collections.singletonList(authority),
-                user.getActive()
+                user.getActive(),
+                user.getSafeTokenVersion()
         );
     }
 

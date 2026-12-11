@@ -76,19 +76,19 @@ export const ProductDetails: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <nav className="flex items-center gap-2 text-xs text-slate-500" aria-label="Breadcrumb">
-        <Link to="/shop" className="inline-flex items-center gap-1 font-semibold hover:text-emerald-600">
+      <nav className="flex items-center gap-2 text-xs text-[#8E786B]" aria-label="Breadcrumb">
+        <Link to="/shop" className="inline-flex items-center gap-1 font-semibold hover:text-[#83281F]">
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Shop
         </Link>
         <span>/</span>
-        <Link to={`/shop?category=${product.categoryId}`} className="hover:text-emerald-600">{product.categoryName}</Link>
+        <Link to={`/shop?category=${product.categoryId}`} className="hover:text-[#83281F]">{product.categoryName}</Link>
         <span>/</span>
-        <span className="text-slate-700 line-clamp-1">{product.name}</span>
+        <span className="text-[#2C1A14] font-medium line-clamp-1">{product.name}</span>
       </nav>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 bg-white rounded-3xl border border-[#E7D9C6] p-6 sm:p-8 shadow-sm">
         <div className="space-y-4">
-          <div className="aspect-square bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 relative">
+          <div className="aspect-square bg-[#FAF5EE] rounded-2xl overflow-hidden border border-[#E7D9C6] relative">
             <img src={images[activeImageIndex] || images[0]} alt={product.name} className="w-full h-full object-cover" />
           </div>
 
@@ -101,7 +101,7 @@ export const ProductDetails: React.FC = () => {
                   aria-label={`Show image ${idx + 1} of ${images.length}`}
                   aria-current={activeImageIndex === idx}
                   className={`w-16 h-16 shrink-0 rounded-xl overflow-hidden border-2 transition-all ${
-                    activeImageIndex === idx ? 'border-emerald-600 scale-105' : 'border-transparent opacity-70'
+                    activeImageIndex === idx ? 'border-[#83281F] scale-105' : 'border-[#E7D9C6] opacity-70'
                   }`}
                 >
                   <img src={img} alt="" className="w-full h-full object-cover" />
@@ -113,71 +113,71 @@ export const ProductDetails: React.FC = () => {
 
         <div className="space-y-6">
           <div>
-            <span className="text-xs font-bold text-emerald-600 uppercase tracking-widest">{product.categoryName}</span>
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">{product.name}</h1>
-            {product.shortDescription && <p className="text-sm text-slate-500 mt-2">{product.shortDescription}</p>}
+            <span className="text-xs font-bold text-[#A94320] uppercase tracking-widest">{product.categoryName}</span>
+            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#2C1A14] mt-1">{product.name}</h1>
+            {product.shortDescription && <p className="text-sm text-[#5A382C] mt-2">{product.shortDescription}</p>}
           </div>
 
-          <div className="flex items-baseline gap-3 pb-4 border-b border-slate-100 flex-wrap">
+          <div className="flex items-baseline gap-3 pb-4 border-b border-[#E7D9C6] flex-wrap">
             {discounted ? (
               <>
-                <span className="text-3xl font-extrabold text-slate-900">{formatINR(product.discountPrice)}</span>
-                <span className="text-sm text-slate-400 line-through">{formatINR(product.price)}</span>
-                <span className="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
+                <span className="text-3xl font-extrabold text-[#2C1A14]">{formatINR(product.discountPrice)}</span>
+                <span className="text-sm text-[#8E786B] line-through">{formatINR(product.price)}</span>
+                <span className="bg-[#FAF5EE] text-[#83281F] border border-[#E7D9C6] text-xs font-bold px-2.5 py-0.5 rounded-full">
                   Save {formatINR(product.price - (product.discountPrice || 0))}
                 </span>
               </>
             ) : (
-              <span className="text-3xl font-extrabold text-slate-900">{formatINR(product.price)}</span>
+              <span className="text-3xl font-extrabold text-[#2C1A14]">{formatINR(product.price)}</span>
             )}
-            <span className="text-[11px] text-slate-400 w-full">GST and shipping are calculated at checkout.</span>
+            <span className="text-[11px] text-[#8E786B] w-full">GST and shipping are calculated at checkout.</span>
           </div>
 
           {product.impactDescription && (
-            <div className="bg-gradient-to-r from-emerald-900 to-slate-900 text-white p-5 rounded-2xl shadow-md space-y-2">
-              <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
-                <Sparkles className="w-4 h-4 text-yellow-300" aria-hidden="true" />
-                <span>ABOUT THE IMPACT</span>
+            <div className="bg-gradient-to-r from-[#581612] to-[#380C09] text-white p-5 rounded-2xl shadow-md space-y-2 border border-[#83281F]">
+              <div className="flex items-center gap-2 text-[#E2B857] font-bold text-xs">
+                <Sparkles className="w-4 h-4 text-[#E2B857]" aria-hidden="true" />
+                <span>ABOUT THE ARTISANAL IMPACT</span>
               </div>
-              <p className="text-sm font-medium leading-relaxed">{product.impactDescription}</p>
+              <p className="text-sm font-medium leading-relaxed text-[#FAF5EE]">{product.impactDescription}</p>
             </div>
           )}
 
           {product.description && (
             <div className="space-y-2">
-              <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Product Story &amp; Details</h2>
-              <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{product.description}</p>
+              <h2 className="text-xs font-bold text-[#2C1A14] uppercase tracking-wider">Product Story &amp; Details</h2>
+              <p className="text-xs text-[#5A382C] leading-relaxed whitespace-pre-line">{product.description}</p>
             </div>
           )}
 
           {shownDetails.length > 0 && (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs border border-slate-100 rounded-2xl p-4 bg-slate-50/60">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs border border-[#E7D9C6] rounded-2xl p-4 bg-[#FAF5EE]">
               {shownDetails.map(([label, value]) => (
                 <React.Fragment key={label}>
-                  <dt className="text-slate-500">{label}</dt>
-                  <dd className="font-semibold text-slate-800 break-words">{value}</dd>
+                  <dt className="text-[#8E786B]">{label}</dt>
+                  <dd className="font-semibold text-[#2C1A14] break-words">{value}</dd>
                 </React.Fragment>
               ))}
             </dl>
           )}
 
-          <div className="space-y-4 pt-4 border-t border-slate-100">
+          <div className="space-y-4 pt-4 border-t border-[#E7D9C6]">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-700">Availability</span>
-              <span className={`font-bold ${purchasable ? 'text-emerald-600' : 'text-red-500'}`}>
+              <span className="font-semibold text-[#2C1A14]">Availability</span>
+              <span className={`font-bold ${purchasable ? 'text-[#43603B]' : 'text-red-700'}`}>
                 {purchasable ? (product.stockQuantity <= 5 ? `Only ${product.stockQuantity} left` : 'In stock') : 'Out of stock'}
               </span>
             </div>
 
             {purchasable && (
               <div className="flex items-center gap-4">
-                <span className="text-xs font-semibold text-slate-700" id="qty-label">Quantity</span>
-                <div className="flex items-center border border-slate-300 rounded-xl bg-slate-50" role="group" aria-labelledby="qty-label">
-                  <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="p-2 hover:text-emerald-600 disabled:opacity-40" disabled={quantity <= 1} aria-label="Decrease quantity">
+                <span className="text-xs font-semibold text-[#2C1A14]" id="qty-label">Quantity</span>
+                <div className="flex items-center border border-[#E7D9C6] rounded-xl bg-[#FAF5EE]" role="group" aria-labelledby="qty-label">
+                  <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="p-2 hover:text-[#83281F] disabled:opacity-40" disabled={quantity <= 1} aria-label="Decrease quantity">
                     <Minus className="w-4 h-4" />
                   </button>
-                  <span className="px-4 text-sm font-bold text-slate-800" aria-live="polite">{quantity}</span>
-                  <button onClick={() => setQuantity(Math.min(product.stockQuantity, quantity + 1))} className="p-2 hover:text-emerald-600 disabled:opacity-40" disabled={quantity >= product.stockQuantity} aria-label="Increase quantity">
+                  <span className="px-4 text-sm font-bold text-[#2C1A14]" aria-live="polite">{quantity}</span>
+                  <button onClick={() => setQuantity(Math.min(product.stockQuantity, quantity + 1))} className="p-2 hover:text-[#83281F] disabled:opacity-40" disabled={quantity >= product.stockQuantity} aria-label="Increase quantity">
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
@@ -188,7 +188,7 @@ export const ProductDetails: React.FC = () => {
               <button
                 onClick={handleAddToCart}
                 disabled={!purchasable || pendingId === product.id}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-3.5 rounded-2xl shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                className="flex-1 bg-[#581612] hover:bg-[#46110D] text-white font-bold text-xs py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-50 uppercase tracking-wider"
               >
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" />
                 {pendingId === product.id ? 'Adding…' : 'Add to Cart'}
@@ -196,7 +196,7 @@ export const ProductDetails: React.FC = () => {
               <button
                 onClick={handleBuyNow}
                 disabled={!purchasable || pendingId === product.id}
-                className="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3.5 rounded-2xl shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                className="flex-1 bg-transparent hover:bg-[#FAF5EE] text-[#581612] border-2 border-[#581612] font-bold text-xs py-3.5 rounded-xl transition-all disabled:opacity-50 uppercase tracking-wider"
               >
                 Buy Now
               </button>
@@ -204,11 +204,11 @@ export const ProductDetails: React.FC = () => {
                 onClick={() => toggleWishlist(product)}
                 aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
                 aria-pressed={isWishlisted}
-                className={`p-3.5 rounded-2xl border transition-all flex justify-center ${
-                  isWishlisted ? 'border-rose-300 bg-rose-50 text-rose-600' : 'border-slate-200 text-slate-500 hover:bg-slate-50'
+                className={`p-3.5 rounded-xl border transition-all flex justify-center items-center ${
+                  isWishlisted ? 'border-[#83281F] bg-[#FAF5EE] text-[#83281F]' : 'border-[#E7D9C6] text-[#8E786B] hover:bg-[#FAF5EE] hover:text-[#83281F]'
                 }`}
               >
-                <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-rose-600' : ''}`} />
+                <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#83281F]' : ''}`} />
               </button>
             </div>
           </div>
@@ -217,7 +217,7 @@ export const ProductDetails: React.FC = () => {
 
       {related && related.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">More from {product.categoryName}</h2>
+          <h2 className="text-xl font-serif font-bold text-[#2C1A14]">More from {product.categoryName}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {related.map((p) => (
               <ProductCard key={p.id} product={p} onAddToCart={(x) => addToCart(x)} onToggleWishlist={toggleWishlist} busy={pendingId === p.id} />

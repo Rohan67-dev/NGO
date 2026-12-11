@@ -1,0 +1,21 @@
+# Staging profile (controlled migrations via Flyway, Hibernate validate only, demo data disabled by default)
+spring:
+  h2:
+    console:
+      enabled: false
+  flyway:
+    enabled: true
+    validate-on-migrate: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+app:
+  jwt:
+    # Require explicit JWT_SECRET outside local development (never reuse the dev fallback from Git history).
+    secret: ${JWT_SECRET}
+    cookie-secure: ${ADMIN_COOKIE_SECURE:true}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  seed:
+    demo-data: ${APP_SEED_DEMO_DATA:false}

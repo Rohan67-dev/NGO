@@ -40,6 +40,12 @@ public class DataInitializer implements CommandLineRunner {
     @Value("${APP_ADMIN_PASSWORD:}")
     private String bootstrapAdminPassword;
 
+    @Value("${APP_SUPER_ADMIN_EMAIL:}")
+    private String bootstrapSuperAdminEmail;
+
+    @Value("${APP_SUPER_ADMIN_PASSWORD:}")
+    private String bootstrapSuperAdminPassword;
+
     @Override
     @Transactional
     public void run(String... args) throws Exception {
@@ -250,17 +256,22 @@ public class DataInitializer implements CommandLineRunner {
      * Use this for real deployments instead of the demo admin account.
      */
     private void bootstrapAdminFromEnvironment() {
-        if (bootstrapAdminEmail == null || bootstrapAdminEmail.isBlank()) return;
-        String email = bootstrapAdminEmail.trim().toLowerCase();
+        bootstrapAccount(bootstrapAdminEmail, bootstrapAdminPassword, "Site", "Administrator", User.Role.ADMIN, "APP_ADMIN");
+        bootstrapAccount(bootstrapSuperAdminEmail, bootstrapSuperAdminPassword, "Super", "Administrator", User.Role.SUPER_ADMIN, "APP_SUPER_ADMIN");
+    }
+
+    private void bootstrapAccount(String rawEmail, String rawPassword, String firstName, String lastName, User.Role role, String envPrefix) {
+        if (rawEmail == null || rawEmail.isBlank()) return;
+        String email = rawEmail.trim().toLowerCase();
         if (userRepository.existsByEmail(email)) return;
-        if (bootstrapAdminPassword == null || bootstrapAdminPassword.length() < 8) {
-            log.error("APP_ADMIN_EMAIL is set but APP_ADMIN_PASSWORD is missing or shorter than 8 characters - admin not created");
+        if (rawPassword == null || rawPassword.length() < 8) {
+            log.error("{}_EMAIL is set but {}_PASSWORD is missing or shorter than 8 characters - account not created", envPrefix, envPrefix);
             return;
         }
         userRepository.save(User.builder()
-                .firstName("Site").lastName("Administrator").email(email)
-                .passwordHash(passwordEncoder.encode(bootstrapAdminPassword))
-                .role(User.Role.ADMIN).active(true).build());
-        log.info("Created administrator account {} from environment", email);
+                .firstName(firstName).lastName(lastName).email(email)
+                .passwordHash(passwordEncoder.encode(rawPassword))
+                .role(role).active(true).build());
+        log.info("Created {} account {} from environment", role, email);
     }
 }

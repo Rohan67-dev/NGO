@@ -192,11 +192,18 @@ public class OrderService {
     }
 
     public Page<OrderDTO> searchOrdersAdmin(String orderStatus, String paymentStatus, String query, int page, int size) {
+        return searchOrdersAdmin(orderStatus, paymentStatus, query, null, null, page, size);
+    }
+
+    public Page<OrderDTO> searchOrdersAdmin(String orderStatus, String paymentStatus, String query,
+                                            java.time.LocalDate from, java.time.LocalDate to, int page, int size) {
         PageRequest pageable = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)), Sort.by("createdAt").descending());
         return orderRepository.searchAdmin(
                         StringUtils.hasText(orderStatus) ? parseOrderStatus(orderStatus) : null,
                         StringUtils.hasText(paymentStatus) ? parsePaymentStatus(paymentStatus) : null,
                         StringUtils.hasText(query) ? query.trim() : null,
+                        from != null ? from.atStartOfDay() : null,
+                        to != null ? to.atTime(23, 59, 59) : null,
                         pageable)
                 .map(this::mapToDTO);
     }

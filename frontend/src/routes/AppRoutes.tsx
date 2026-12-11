@@ -1,7 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { MainLayout } from '../components/layouts/MainLayout';
-import { AdminLayout } from '../components/layouts/AdminLayout';
 import { Home } from '../components/pages/public/Home';
 import { About } from '../components/pages/public/About';
 import { Shop } from '../components/pages/public/Shop';
@@ -21,44 +20,9 @@ import { Profile } from '../components/pages/customer/Profile';
 import { Wishlist } from '../components/pages/customer/Wishlist';
 import { Checkout } from '../components/pages/customer/Checkout';
 
-import { AdminDashboard } from '../components/pages/admin/AdminDashboard';
-import { AdminProducts } from '../components/pages/admin/AdminProducts';
-import { AdminCategories } from '../components/pages/admin/AdminCategories';
-import { AdminOrders } from '../components/pages/admin/AdminOrders';
-import { AdminCampaigns } from '../components/pages/admin/AdminCampaigns';
-import { AdminImpact } from '../components/pages/admin/AdminImpact';
-import { AdminStories } from '../components/pages/admin/AdminStories';
-import { AdminAnnouncements } from '../components/pages/admin/AdminAnnouncements';
-import { AdminMessages } from '../components/pages/admin/AdminMessages';
-
-import { ProtectedRoute, AdminRoute } from './ProtectedRoute';
-
-const appMode = import.meta.env.MODE;
+import { ProtectedRoute } from './ProtectedRoute';
 
 export const AppRoutes: React.FC = () => {
-  if (appMode === 'admin' || appMode === 'inventory' || appMode === 'dispatcher') {
-    return (
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Navigate to="/login" replace />} />
-        
-        <Route element={<AdminRoute><AdminLayout /></AdminRoute>}>
-          <Route path="/admin" element={<AdminDashboard />} />
-          <Route path="/admin/products" element={<AdminProducts />} />
-          <Route path="/admin/categories" element={<AdminCategories />} />
-          <Route path="/admin/orders" element={<AdminOrders />} />
-          <Route path="/admin/campaigns" element={<AdminCampaigns />} />
-          <Route path="/admin/impact" element={<AdminImpact />} />
-          <Route path="/admin/stories" element={<AdminStories />} />
-          <Route path="/admin/announcements" element={<AdminAnnouncements />} />
-          <Route path="/admin/messages" element={<AdminMessages />} />
-        </Route>
-        
-        <Route path="*" element={<Navigate to="/admin" replace />} />
-      </Routes>
-    );
-  }
-
   return (
     <Routes>
       <Route element={<MainLayout />}>

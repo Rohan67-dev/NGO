@@ -9,13 +9,31 @@ server:
 spring:
   application:
     name: impact-ecommerce
+  config:
+    import: optional:file:.env[.properties],optional:file:backend/.env[.properties]
   datasource:
-    # Default: file-based H2 under backend/data so local data survives restarts.
-    # Set DATABASE_URL (+ DATABASE_DRIVER / HIBERNATE_DIALECT) to use PostgreSQL.
+    # Default when DATABASE_URL is unset: file-based H2 under backend/data.
+    # When backend/.env or environment defines DATABASE_URL / DATABASE_USERNAME / DATABASE_PASSWORD /
+    # DATABASE_DRIVER / HIBERNATE_DIALECT, Spring Boot connects directly to Neon PostgreSQL.
     url: ${DATABASE_URL:jdbc:h2:file:./data/ngodb;AUTO_SERVER=TRUE}
     username: ${DATABASE_USERNAME:sa}
     password: ${DATABASE_PASSWORD:}
     driver-class-name: ${DATABASE_DRIVER:org.h2.Driver}
+    hikari:
+      pool-name: NgodbHikariPool
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      idle-timeout: 180000
+      max-lifetime: 270000
+      keepalive-time: 60000
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
   h2:
     console:
       enabled: ${H2_CONSOLE_ENABLED:false}
@@ -26,7 +44,7 @@ spring:
     # Services map lazy associations (category, user) to DTOs outside explicit transactions; keep OSIV on.
     open-in-view: true
     hibernate:
-      ddl-auto: update
+      ddl-auto: ${DDL_AUTO:validate}
     show-sql: false
     properties:
       hibernate:
@@ -34,14 +52,27 @@ spring:
         dialect: ${HIBERNATE_DIALECT:org.hibernate.dialect.H2Dialect}
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 5MB
+      max-file-size: 15MB
+      max-request-size: 50MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
 
 app:
+  upload:
+    dir: ${APP_UPLOAD_DIR:uploads}
   jwt:
     # Development default only. Always set JWT_SECRET (>= 32 bytes) outside local development.
     secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+    admin-expiration-ms: ${ADMIN_JWT_EXPIRATION_MS:28800000} # 8 hours
+    cookie-secure: ${ADMIN_COOKIE_SECURE:false}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:3000}
   razorpay:
@@ -52,13 +83,13 @@ app:
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:rzp_webhook_secret_placeholder}
   seed:
     # Seeds clearly-labelled DEMO categories/products/content and demo accounts into an empty database.
+    # Always false in production profile.
     demo-data: ${APP_SEED_DEMO_DATA:true}
   order:
     free-shipping-threshold: ${ORDER_FREE_SHIPPING_THRESHOLD:999}
     shipping-fee: ${ORDER_SHIPPING_FEE:99}
     tax-rate: ${ORDER_TAX_RATE:0.05}
   ngo:
-    # Placeholder contact details from the original generator - replace with the NGO's real details.
     name: ${NGO_NAME:Aasha Foundation for Social Impact}
     email: ${NGO_EMAIL:contact@aasha-impact.org}
     phone: ${NGO_PHONE:+91 98765 43210}

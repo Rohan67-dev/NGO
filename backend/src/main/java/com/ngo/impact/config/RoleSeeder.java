@@ -53,5 +53,19 @@ public class RoleSeeder implements CommandLineRunner {
             userRepository.save(dispatcher);
             log.info("Seeded Dispatcher");
         }
+
+        if (!userRepository.existsByEmail("superadmin@ngo.org")) {
+            User superAdmin = User.builder()
+                    .firstName("Super")
+                    .lastName("Administrator")
+                    .email("superadmin@ngo.org")
+                    .passwordHash(passwordEncoder.encode("superadmin123"))
+                    .phone("+91 98765 44444")
+                    .role(User.Role.SUPER_ADMIN)
+                    .active(true)
+                    .build();
+            userRepository.save(superAdmin);
+            log.info("Seeded Super Admin");
+        }
     }
 }

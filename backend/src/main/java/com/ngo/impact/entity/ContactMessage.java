@@ -38,6 +38,11 @@ public class ContactMessage {
     @Builder.Default
     private Status status = Status.NEW;
 
+    private String category;
+
+    @Builder.Default
+    private Boolean archived = false;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

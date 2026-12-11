@@ -75,9 +75,26 @@ public class Product {
     private String colour;
     private String listingStatus;    // Marketplace listing / upload status from the catalogue
 
+    // All comma-separated Amazon SKU references associated with this product (e.g. "AWP_14, AWP_13, AWP_11")
+    @Column(columnDefinition = "TEXT")
+    private String amazonSkus;
+
     // Any additional catalogue columns that have no dedicated field, kept verbatim as a JSON object
     @Column(columnDefinition = "TEXT")
     private String extraAttributes;
+
+    // Optional SEO & marketplace metadata
+    @Column(length = 255)
+    private String seoTitle;
+
+    @Column(length = 500)
+    private String seoDescription;
+
+    @Column(length = 500)
+    private String seoKeywords;
+
+    @Column(length = 500)
+    private String tags;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

@@ -54,6 +54,18 @@ public class User {
 
     private LocalDateTime lastLoginAt;
 
+    /** Incremented on logout, password change, or deactivation to invalidate previously issued JWTs. */
+    @Builder.Default
+    private Integer tokenVersion = 0;
+
+    public int getSafeTokenVersion() {
+        return tokenVersion != null ? tokenVersion : 0;
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion = getSafeTokenVersion() + 1;
+    }
+
     public enum Role {
         CUSTOMER, ADMIN, SUPER_ADMIN, STAFF, INVENTORY_MANAGER, DISPATCHER
     }

@@ -1,0 +1,11 @@
+# Local development profile
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:validate}
+
+app:
+  jwt:
+    cookie-secure: ${ADMIN_COOKIE_SECURE:false}
+  seed:
+    demo-data: ${APP_SEED_DEMO_DATA:true}

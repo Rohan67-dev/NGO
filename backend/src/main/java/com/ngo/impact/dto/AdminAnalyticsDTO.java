@@ -30,4 +30,42 @@ public class AdminAnalyticsDTO {
     private Long newContactMessages;
     private List<ProductDTO> lowStockProducts;
     private List<OrderDTO> recentOrders;
+
+    // Extended dashboard fields (all computed from database records)
+    private Long totalAdministrators;
+    private Long activeProducts;
+    private Long outOfStockProducts;
+    private BigDecimal monthlyRevenue;
+    private Long totalCampaigns;
+    private Long totalImpactProjects;
+    private Long activeImpactProjects;
+    private Long publishedStoriesCount;
+    private Long totalContactMessages;
+    private List<TrendPoint> revenueTrend;
+    private List<ProductPerformance> topProducts;
+    private List<CampaignDTO> campaignPerformance;
+    private List<ImpactMetricDTO> impactMetrics;
+    private List<AuditLogDTO> recentAuditLogs;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class TrendPoint {
+        private String label;
+        private BigDecimal revenue;
+        private Long orders;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ProductPerformance {
+        private Long productId;
+        private String productName;
+        private String sku;
+        private Long unitsSold;
+        private BigDecimal revenue;
+    }
 }

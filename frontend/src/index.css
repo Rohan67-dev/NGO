@@ -4,33 +4,49 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col;
+    @apply bg-[#FAF5EE] text-[#24140E] font-sans min-h-screen flex flex-col antialiased;
+    background-color: #FAF5EE;
+    color: #24140E;
+  }
+
+  h1, h2, h3, .font-heading {
+    font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
   }
 }
 
 @layer utilities {
   .glass-card {
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(253, 251, 247, 0.9);
     backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.4);
+    border: 1px solid rgba(239, 229, 216, 0.8);
   }
   
   .glass-card-dark {
-    background: rgba(15, 23, 42, 0.85);
+    background: rgba(70, 17, 13, 0.92);
     backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(243, 210, 206, 0.15);
+  }
+
+  .heritage-pattern-bg {
+    background-color: #FAF5EE;
+    background-image: radial-gradient(#d5c1a6 0.75px, transparent 0.75px);
+    background-size: 20px 20px;
+  }
+
+  .warli-border-pattern {
+    background-image: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.06) 10px, rgba(255,255,255,0.06) 20px);
   }
 
   .impact-gradient {
-    background: linear-gradient(135deg, #15803d 0%, #166534 50%, #064e3b 100%);
+    background: linear-gradient(135deg, #5A1612 0%, #46110D 60%, #2D0A08 100%);
   }
 
   .gold-gradient {
-    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    background: linear-gradient(135deg, #c68a36 0%, #a97327 100%);
   }
 
   .text-gradient {
-    background: linear-gradient(135deg, #16a34a 0%, #047857 100%);
+    background: linear-gradient(135deg, #83281F 0%, #C45A34 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
@@ -42,26 +58,37 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #FAF5EE;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #D5C1A6;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #B0987A;
 }
 
-/* Shared form controls (same look the original pages used inline) */
+/* Shared form controls and buttons */
 @layer components {
   .form-input {
-    @apply w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20;
+    @apply w-full text-xs p-3 rounded-xl focus:outline-none transition-all;
+    background-color: #FAF5EE;
+    border: 1px solid #E7D9C6;
+    color: #24140E;
+  }
+  .form-input:focus {
+    border-color: #83281F;
+    box-shadow: 0 0 0 2px rgba(131, 40, 31, 0.15);
   }
   .form-label {
-    @apply block text-xs font-semibold text-slate-700 mb-1;
+    @apply block text-xs font-semibold mb-1;
+    color: #382017;
   }
   .admin-input {
-    @apply w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500;
+    @apply w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 placeholder:text-slate-500 focus:outline-none;
+  }
+  .admin-input:focus {
+    border-color: #C45A34;
   }
   .admin-label {
     @apply block font-semibold mb-1 text-slate-300;
@@ -70,12 +97,24 @@
     @apply bg-slate-800 border border-slate-700/80 rounded-2xl;
   }
   .btn-primary {
-    @apply bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply text-white font-bold text-xs rounded-xl shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg active:scale-[0.99];
+    background-color: #5A1612;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: #46110D;
+  }
+  .btn-heritage-outline {
+    @apply font-semibold text-xs rounded-xl transition-all;
+    border: 1px solid #5A1612;
+    color: #5A1612;
+  }
+  .btn-heritage-outline:hover {
+    background-color: #FAF5EE;
   }
 }
 
 /* Visible keyboard focus for accessibility */
 :focus-visible {
-  outline: 2px solid #10b981;
+  outline: 2px solid #83281F;
   outline-offset: 2px;
 }

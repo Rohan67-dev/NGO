@@ -1,0 +1,9 @@
+target/
+data/
+data_backup/
+*.log
+.git
+.gitignore
+uploads/
+.env
+.env.local

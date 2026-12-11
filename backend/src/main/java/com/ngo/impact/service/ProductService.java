@@ -195,6 +195,10 @@ public class ProductService {
         product.setDimensions(blankToNull(request.getDimensions()));
         product.setColour(blankToNull(request.getColour()));
         product.setListingStatus(blankToNull(request.getListingStatus()));
+        product.setSeoTitle(blankToNull(request.getSeoTitle()));
+        product.setSeoDescription(blankToNull(request.getSeoDescription()));
+        product.setSeoKeywords(blankToNull(request.getSeoKeywords()));
+        product.setTags(blankToNull(request.getTags()));
         if (request.getFeatured() != null) {
             product.setFeatured(request.getFeatured());
         }
@@ -258,7 +262,12 @@ public class ProductService {
                 .dimensions(product.getDimensions())
                 .colour(product.getColour())
                 .listingStatus(product.getListingStatus())
+                .amazonSkus(product.getAmazonSkus())
                 .extraAttributes(readExtraAttributes(product.getExtraAttributes()))
+                .seoTitle(product.getSeoTitle())
+                .seoDescription(product.getSeoDescription())
+                .seoKeywords(product.getSeoKeywords())
+                .tags(product.getTags())
                 .createdAt(product.getCreatedAt())
                 .build();
     }
