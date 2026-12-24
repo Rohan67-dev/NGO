@@ -1,0 +1,8 @@
+﻿Duration: 35s
+ ✓ src/adminPortal.test.tsx  (5 tests) 309ms
+ ✓ src/qaAdminFlows.test.tsx  (4 tests) 885ms
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+   Duration  6.25s (transform 447ms, setup 686ms, collect 3.31s, tests 1.19s, environment 3.00s, prepare 2.31s)
+✓ 1641 modules transformed.
+✓ built in 7.15s

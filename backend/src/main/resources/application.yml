@@ -54,6 +54,20 @@ spring:
     multipart:
       max-file-size: 15MB
       max-request-size: 50MB
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:true}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 management:
   endpoints:
@@ -63,6 +77,9 @@ management:
   endpoint:
     health:
       show-details: when_authorized
+  health:
+    mail:
+      enabled: ${MAIL_HEALTH_ENABLED:false}
 
 app:
   upload:
@@ -94,6 +111,22 @@ app:
     email: ${NGO_EMAIL:contact@aasha-impact.org}
     phone: ${NGO_PHONE:+91 98765 43210}
     address: ${NGO_ADDRESS:Aasha Foundation Center, Sector 4, New Delhi - 110001}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:no-reply@aasha-impact.org}
+    admin-portal-url: ${APP_ADMIN_PORTAL_URL:http://localhost:5174}
+    default-admin-email: ${APP_DEFAULT_ADMIN_EMAIL:}
+  excel:
+    auto-backfill: ${EXCEL_AUTO_BACKFILL:true}
+    graph:
+      enabled: ${EXCEL_GRAPH_ENABLED:false}
+      tenant-id: ${MS_GRAPH_TENANT_ID:}
+      client-id: ${MS_GRAPH_CLIENT_ID:}
+      client-secret: ${MS_GRAPH_CLIENT_SECRET:}
+      drive-id: ${MS_GRAPH_DRIVE_ID:}
+      item-id: ${MS_GRAPH_ITEM_ID:}
+      worksheet-name: ${MS_GRAPH_WORKSHEET_NAME:Purchases}
+      workbook-web-url: ${MS_GRAPH_WORKBOOK_WEB_URL:}
 
 logging:
   level:

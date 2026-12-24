@@ -58,6 +58,7 @@ public class OrderService {
     private final UserRepository userRepository;
     private final PaymentRepository paymentRepository;
     private final AddressService addressService;
+    private final PurchaseExcelService purchaseExcelService;
 
     @Value("${app.order.free-shipping-threshold:999}")
     private BigDecimal freeShippingThreshold;
@@ -156,6 +157,7 @@ public class OrderService {
         }
 
         Order savedOrder = orderRepository.save(order);
+        purchaseExcelService.enqueueOrderSync(savedOrder);
 
         if (Boolean.TRUE.equals(request.getSaveAddress())) {
             addressService.saveIfNew(userId, request.getShippingAddress());
@@ -252,7 +254,9 @@ public class OrderService {
             order.setShippingCarrier(carrier.trim());
         }
 
-        return mapToDTO(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+        purchaseExcelService.enqueueOrderSync(saved);
+        return mapToDTO(saved);
     }
 
     /** Customers may cancel their own orders until payment is completed. */
@@ -265,7 +269,9 @@ public class OrderService {
             throw new BadRequestException("This order can no longer be cancelled online. Please contact us for help.");
         }
         cancel(order);
-        return mapToDTO(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+        purchaseExcelService.enqueueOrderSync(saved);
+        return mapToDTO(saved);
     }
 
     private void cancel(Order order) {

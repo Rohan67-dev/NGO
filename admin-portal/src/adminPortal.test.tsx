@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { BulkDataPage } from './pages/BulkDataPage';
+import { PurchaseDashboardPage } from './pages/PurchaseDashboardPage';
 import { ProtectedAdminRoute } from './components/ProtectedAdminRoute';
 import { useAdminAuthStore } from './store/useAdminAuthStore';
 
@@ -118,6 +119,34 @@ describe('Standalone Admin Portal security & routing', () => {
     expect(screen.getByRole('button', { name: /Preview & Validate/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Commit Import to Database/i })).toBeDisabled();
     expect(screen.queryByRole('option', { name: /NGO Campaigns/i })).not.toBeInTheDocument();
+    act(() => useAdminAuthStore.getState().clearSession());
+  });
+
+  it('blocks INVENTORY_MANAGER from Purchase Dashboard while permitting ADMIN', () => {
+    act(() =>
+      useAdminAuthStore.getState().setSession(
+        { id: 5, firstName: 'Inv', lastName: 'Mgr', email: 'inv@ngo.org', role: 'INVENTORY_MANAGER', active: true, createdAt: '' },
+        ['DASHBOARD_VIEW', 'REPORTS_EXPORT']
+      )
+    );
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/purchase-dashboard']}>
+          <Routes>
+            <Route
+              path="/purchase-dashboard"
+              element={
+                <ProtectedAdminRoute permission="PURCHASE_REPORTS">
+                  <PurchaseDashboardPage />
+                </ProtectedAdminRoute>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(screen.getByText(/Permission Required/i)).toBeInTheDocument();
     act(() => useAdminAuthStore.getState().clearSession());
   });
 });

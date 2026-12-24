@@ -21,5 +21,12 @@ public class ContactMessageDTO {
     private String status;
     private String category;
     private Boolean archived;
+    private Long assignedToUserId;
+    private String assignedToEmail;
+    private String assignedToName;
+    private String emailNotificationStatus;
+    private LocalDateTime lastNotifiedAt;
+    private String notificationError;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }

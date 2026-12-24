@@ -6,10 +6,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import { ProductCard } from './shop/ProductCard';
 import { CartDrawer } from './cart/CartDrawer';
+import { Navbar } from './common/Navbar';
+import { Toaster } from './common/Toaster';
 import { ProtectedRoute } from '../routes/ProtectedRoute';
 import { Shop } from './pages/public/Shop';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCartStore } from '../store/useCartStore';
+import { useToastStore } from '../store/useToastStore';
 import { axiosClient } from '../api/axiosClient';
 import { Cart, Product, User } from '../types';
 
@@ -109,5 +112,60 @@ describe('App as a guest (regression: queries were wiped on mount)', () => {
     render(<App />);
     await waitFor(() => expect(screen.getByText('Demo store:')).toBeInTheDocument());
     get.mockRestore();
+  });
+});
+
+describe('Add to Cart UX (no auto-redirect or auto-drawer)', () => {
+  it('updates navbar cart count and shows toast without opening CartDrawer until cart icon is clicked', async () => {
+    useAuthStore.getState().setAuth(user, 't');
+    useCartStore.setState({ cart: null, isOpen: false });
+    useToastStore.setState({ toasts: [] });
+
+    const updatedCart: Cart = {
+      id: 1, userId: 1, totalItems: 1, subtotal: 400, shippingAmount: 99, taxAmount: 20, taxRatePercent: 5,
+      totalAmount: 519, freeShippingThreshold: 999, hasUnavailableItems: false,
+      items: [{
+        id: 11, productId: 1, productName: 'Warli Painted Coaster', productSlug: 'warli-coaster',
+        price: 500, discountPrice: 400, unitPrice: 400, quantity: 1, stockQuantity: 3, available: true, itemTotal: 400,
+      }],
+    };
+
+    const get = vi.spyOn(axiosClient, 'get').mockImplementation(async (url: string) => {
+      if (url === '/categories') return { data: { data: [] } };
+      if (url === '/announcements') return { data: { data: [] } };
+      return { data: { data: { content: [product()], totalElements: 1, totalPages: 1, number: 0, size: 12 } } };
+    });
+    const post = vi.spyOn(axiosClient, 'post').mockResolvedValueOnce({ data: { data: updatedCart } });
+
+    renderWithProviders(
+      <>
+        <Navbar />
+        <Routes>
+          <Route path="/shop" element={<Shop />} />
+          <Route path="/cart" element={<p>Cart Page</p>} />
+        </Routes>
+        <CartDrawer />
+        <Toaster />
+      </>,
+      '/shop'
+    );
+
+    const addBtn = await screen.findByRole('button', { name: /add warli painted coaster to cart/i });
+    await userEvent.click(addBtn);
+
+    await waitFor(() => expect(screen.getByText('Warli Painted Coaster added to cart')).toBeInTheDocument());
+    expect(useCartStore.getState().isOpen).toBe(false);
+    expect(useCartStore.getState().cart?.totalItems).toBe(1);
+    expect(screen.queryByRole('dialog', { name: /shopping cart/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Cart Page')).not.toBeInTheDocument();
+
+    // Clicking the Navbar cart button explicitly opens the CartDrawer
+    await userEvent.click(screen.getByRole('button', { name: /shopping cart \(1 items\)/i }));
+    expect(useCartStore.getState().isOpen).toBe(true);
+    expect(screen.getByRole('dialog', { name: /shopping cart/i })).toBeInTheDocument();
+
+    get.mockRestore();
+    post.mockRestore();
+    act(() => useAuthStore.getState().logout());
   });
 });

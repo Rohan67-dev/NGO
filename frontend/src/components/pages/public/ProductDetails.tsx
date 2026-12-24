@@ -71,7 +71,7 @@ export const ProductDetails: React.FC = () => {
 
   const handleBuyNow = async () => {
     // Only continue to checkout when the item really is in the cart.
-    if (await addToCart(product, quantity, false)) navigate('/checkout');
+    if (await addToCart(product, quantity)) navigate('/checkout');
   };
 
   return (

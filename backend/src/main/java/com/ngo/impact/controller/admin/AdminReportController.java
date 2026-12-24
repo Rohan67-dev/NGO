@@ -6,6 +6,7 @@ import com.ngo.impact.exception.BadRequestException;
 import com.ngo.impact.exception.ForbiddenException;
 import com.ngo.impact.security.UserPrincipal;
 import com.ngo.impact.service.AuditLogService;
+import com.ngo.impact.service.PurchaseReportService;
 import com.ngo.impact.service.ReportExportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -31,6 +32,7 @@ public class AdminReportController {
     private static final Set<String> INVENTORY_MANAGER_REPORTS = Set.of("inventory", "products");
 
     private final ReportExportService reportExportService;
+    private final PurchaseReportService purchaseReportService;
     private final AuditLogService auditLogService;
 
     @GetMapping("/{type}/preview")
@@ -78,8 +80,15 @@ public class AdminReportController {
             default -> throw new BadRequestException("Unsupported export format: " + format + ". Use csv, xlsx, or pdf.");
         }
 
-        auditLogService.logCurrentActor("REPORT_EXPORTED", "REPORT", type,
-                "Exported " + type + " report as " + ext.toUpperCase(Locale.ROOT) + " (" + table.rows().size() + " rows)");
+        purchaseReportService.recordExportAndNotify(
+                actor,
+                type.trim().toLowerCase(Locale.ROOT),
+                ext.toUpperCase(Locale.ROOT),
+                purchaseReportService.resolveWindow(from != null || to != null ? "CUSTOM" : "ALL", from, to),
+                "dataset=" + type.trim().toLowerCase(Locale.ROOT),
+                table.rows().size(),
+                "COMPLETED",
+                null);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeName + "." + ext + "\"")

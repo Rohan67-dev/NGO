@@ -15,7 +15,7 @@ export const useShopActions = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated } = useAuthStore();
-  const { setCart, openCart } = useCartStore();
+  const { setCart } = useCartStore();
   const wishlist = useWishlistStore();
   const [pendingId, setPendingId] = useState<number | null>(null);
 
@@ -24,8 +24,8 @@ export const useShopActions = () => {
     navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`);
   };
 
-  /** Returns true when the item was added. */
-  const addToCart = async (product: Pick<Product, 'id' | 'name'>, quantity = 1, open = true): Promise<boolean> => {
+  /** Returns true when the item was added. Never auto-opens the cart drawer or redirects. */
+  const addToCart = async (product: Pick<Product, 'id' | 'name'>, quantity = 1): Promise<boolean> => {
     if (!isAuthenticated) {
       requireLogin('Please sign in to add items to your cart.');
       return false;
@@ -34,8 +34,7 @@ export const useShopActions = () => {
     try {
       const res = await axiosClient.post('/cart/items', { productId: product.id, quantity });
       setCart(res.data.data as Cart);
-      if (open) openCart();
-      else toast.success(`${product.name} added to cart`);
+      toast.success(`${product.name} added to cart`);
       return true;
     } catch (e) {
       toast.error(getErrorMessage(e, 'Could not add this item to your cart.'));

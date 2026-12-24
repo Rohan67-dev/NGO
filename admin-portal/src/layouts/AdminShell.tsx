@@ -12,6 +12,7 @@ import { humanize } from '../lib/format';
 
 const SECTIONS: AdminNavItem['section'][] = [
   'Operations',
+  'Purchases & Reporting',
   'Catalog & Stock',
   'NGO Impact & Comms',
   'Website Operations',

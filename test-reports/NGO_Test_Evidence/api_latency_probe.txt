@@ -1,0 +1,13 @@
+﻿GET|http://localhost:8081/actuator/health|exp=200|act=200|ms=3001|PASS|
+GET|http://localhost:8081/api/site/info|exp=200|act=200|ms=48|PASS|
+GET|http://localhost:8081/api/products?size=25|exp=200|act=200|ms=6138|PASS|
+GET|http://localhost:8081/api/products/featured|exp=200|act=200|ms=790|PASS|
+GET|http://localhost:8081/api/categories|exp=200|act=200|ms=5573|PASS|
+GET|http://localhost:8081/api/campaigns|exp=200|act=0|ms=10042|FAIL|The operation has timed out.
+GET|http://localhost:8081/api/impact|exp=200|act=404|ms=46|FAIL|
+GET|http://localhost:8081/api/admin/purchases/dashboard|exp=401|act=401|ms=7|PASS|
+GET|http://localhost:8081/api/admin/audit-logs|exp=401|act=401|ms=5|PASS|
+GET|http://localhost:5174/api/admin/auth/me|exp=401|act=401|ms=25|PASS|
+GET|http://13.250.149.156/actuator/health|exp=200|act=200|ms=3758|PASS|
+GET|http://13.250.149.156/api/products?size=10|exp=200|act=200|ms=582|PASS|
+GET|https://ngo-impact-app.web.app/|exp=200|act=200|ms=487|PASS|

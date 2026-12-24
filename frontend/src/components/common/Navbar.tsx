@@ -76,7 +76,7 @@ export const Navbar: React.FC = () => {
                   <strong>{banner.title}:</strong> {banner.content}
                 </>
               ) : (
-                'FREE SHIPPING PAN INDIA &bull; 100% ARTISAN DIRECT'
+                'FREE SHIPPING PAN INDIA • 100% ARTISAN DIRECT'
               )}
             </span>
           </div>

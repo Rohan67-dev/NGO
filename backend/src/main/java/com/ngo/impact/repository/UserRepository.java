@@ -21,6 +21,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     Boolean existsByEmail(String email);
     long countByRole(User.Role role);
     long countByRoleIn(Collection<User.Role> roles);
+    List<User> findByRoleAndActiveTrue(User.Role role);
+    List<User> findByRoleInAndActiveTrue(Collection<User.Role> roles);
 
     default Page<User> searchAdmin(User.Role role,
                                    Boolean active,

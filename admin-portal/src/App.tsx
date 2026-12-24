@@ -24,6 +24,10 @@ import { AuditLogsPage } from './pages/AuditLogsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { WebsiteOperationsPage } from './pages/WebsiteOperationsPage';
 import { BulkDataPage } from './pages/BulkDataPage';
+import { PurchaseDashboardPage } from './pages/PurchaseDashboardPage';
+import { PurchaseExcelPage } from './pages/PurchaseExcelPage';
+import { PurchaseHistoryPage } from './pages/PurchaseHistoryPage';
+import { ExportLogsPage } from './pages/ExportLogsPage';
 
 export const adminQueryClient = new QueryClient({
   defaultOptions: {
@@ -66,6 +70,10 @@ export const App: React.FC = () => {
             <Route path="/announcements" element={<ProtectedAdminRoute permission="ANNOUNCEMENTS_MANAGE"><AnnouncementsPage /></ProtectedAdminRoute>} />
             <Route path="/messages" element={<ProtectedAdminRoute permission="MESSAGES_MANAGE"><MessagesPage /></ProtectedAdminRoute>} />
             <Route path="/reports" element={<ProtectedAdminRoute permission="REPORTS_EXPORT"><ReportsPage /></ProtectedAdminRoute>} />
+            <Route path="/purchase-dashboard" element={<ProtectedAdminRoute permission="PURCHASE_REPORTS"><PurchaseDashboardPage /></ProtectedAdminRoute>} />
+            <Route path="/purchase-excel" element={<ProtectedAdminRoute permission="PURCHASE_REPORTS"><PurchaseExcelPage /></ProtectedAdminRoute>} />
+            <Route path="/purchase-history" element={<ProtectedAdminRoute permission="PURCHASE_REPORTS"><PurchaseHistoryPage /></ProtectedAdminRoute>} />
+            <Route path="/export-logs" element={<ProtectedAdminRoute permission="REPORTS_EXPORT"><ExportLogsPage /></ProtectedAdminRoute>} />
             <Route path="/bulk-data" element={<ProtectedAdminRoute permission="BULK_DATA_MANAGE"><BulkDataPage /></ProtectedAdminRoute>} />
             <Route path="/notifications" element={<ProtectedAdminRoute permission="NOTIFICATIONS_VIEW"><NotificationsPage /></ProtectedAdminRoute>} />
             <Route path="/operations" element={<ProtectedAdminRoute permission="OPERATIONS_VIEW"><WebsiteOperationsPage /></ProtectedAdminRoute>} />

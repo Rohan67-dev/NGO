@@ -1,0 +1,28 @@
+﻿-------------------------------------------------------------------------------
+Test set: com.ngo.impact.AdminPortalSecurityIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.62 s -- in com.ngo.impact.AdminPortalSecurityIntegrationTest
+-------------------------------------------------------------------------------
+Test set: com.ngo.impact.BulkDataImportIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.75 s -- in com.ngo.impact.BulkDataImportIntegrationTest
+-------------------------------------------------------------------------------
+Test set: com.ngo.impact.CatalogueImportIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.730 s -- in com.ngo.impact.CatalogueImportIntegrationTest
+-------------------------------------------------------------------------------
+Test set: com.ngo.impact.CommerceFlowIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.08 s -- in com.ngo.impact.CommerceFlowIntegrationTest
+-------------------------------------------------------------------------------
+Test set: com.ngo.impact.ComprehensiveQaSuiteIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.10 s -- in com.ngo.impact.ComprehensiveQaSuiteIntegrationTest
+-------------------------------------------------------------------------------
+Test set: com.ngo.impact.PaymentNotConfiguredIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.295 s -- in com.ngo.impact.PaymentNotConfiguredIntegrationTest
+-------------------------------------------------------------------------------
+Test set: com.ngo.impact.PurchaseAutomationAndNotificationsIntegrationTest
+-------------------------------------------------------------------------------
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.754 s -- in com.ngo.impact.PurchaseAutomationAndNotificationsIntegrationTest

@@ -37,6 +37,8 @@ public class ImpactService {
     private final ImpactStoryRepository impactStoryRepository;
     private final ContactMessageRepository contactMessageRepository;
     private final AnnouncementRepository announcementRepository;
+    private final UserRepository userRepository;
+    private final EmailNotificationService emailNotificationService;
 
     // ---------------------------------------------------------------- Metrics
 
@@ -220,8 +222,10 @@ public class ImpactService {
                 .subject(subject.trim())
                 .message(message)
                 .status(ContactMessage.Status.NEW)
+                .emailNotificationStatus(ContactMessage.EmailNotificationStatus.PENDING)
                 .build();
-        contactMessageRepository.save(contact);
+        ContactMessage saved = contactMessageRepository.save(contact);
+        emailNotificationService.enqueueContactNotifications(saved);
     }
 
     public Page<ContactMessageDTO> getContactMessages(String status, int page, int size) {
@@ -244,11 +248,16 @@ public class ImpactService {
 
     @Transactional
     public ContactMessageDTO updateContactStatus(Long id, String status) {
-        return updateContactMessage(id, status, null, null);
+        return updateContactMessage(id, status, null, null, null);
     }
 
     @Transactional
     public ContactMessageDTO updateContactMessage(Long id, String status, String category, Boolean archived) {
+        return updateContactMessage(id, status, category, archived, null);
+    }
+
+    @Transactional
+    public ContactMessageDTO updateContactMessage(Long id, String status, String category, Boolean archived, Long assignedToUserId) {
         ContactMessage msg = contactMessageRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
         if (StringUtils.hasText(status)) {
@@ -260,7 +269,36 @@ public class ImpactService {
         if (archived != null) {
             msg.setArchived(archived);
         }
+        if (assignedToUserId != null) {
+            if (assignedToUserId <= 0) {
+                msg.setAssignedToUserId(null);
+                msg.setAssignedToEmail(null);
+                msg.setAssignedToName(null);
+            } else {
+                User assignee = userRepository.findById(assignedToUserId)
+                        .filter(u -> Boolean.TRUE.equals(u.getActive())
+                                && (u.getRole() == User.Role.ADMIN || u.getRole() == User.Role.SUPER_ADMIN || u.getRole() == User.Role.STAFF))
+                        .orElseThrow(() -> new BadRequestException("Selected administrator is not active or eligible"));
+                msg.setAssignedToUserId(assignee.getId());
+                msg.setAssignedToEmail(assignee.getEmail());
+                msg.setAssignedToName((assignee.getFirstName() + " " + assignee.getLastName()).trim());
+            }
+        }
         return mapContactToDTO(contactMessageRepository.save(msg));
+    }
+
+    public List<java.util.Map<String, Object>> getContactAssignees() {
+        return userRepository.findByRoleInAndActiveTrue(List.of(User.Role.SUPER_ADMIN, User.Role.ADMIN, User.Role.STAFF))
+                .stream()
+                .map(u -> {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("id", u.getId());
+                    m.put("name", (u.getFirstName() + " " + u.getLastName()).trim());
+                    m.put("email", u.getEmail());
+                    m.put("role", u.getRole().name());
+                    return m;
+                })
+                .collect(Collectors.toList());
     }
 
     public long countNewContactMessages() {
@@ -380,7 +418,15 @@ public class ImpactService {
                 .subject(m.getSubject()).message(m.getMessage()).status(m.getStatus().name())
                 .category(m.getCategory() != null ? m.getCategory() : "GENERAL")
                 .archived(Boolean.TRUE.equals(m.getArchived()))
-                .createdAt(m.getCreatedAt()).build();
+                .assignedToUserId(m.getAssignedToUserId())
+                .assignedToEmail(m.getAssignedToEmail())
+                .assignedToName(m.getAssignedToName())
+                .emailNotificationStatus(m.getEmailNotificationStatus() != null ? m.getEmailNotificationStatus().name() : "PENDING")
+                .lastNotifiedAt(m.getLastNotifiedAt())
+                .notificationError(m.getNotificationError())
+                .createdAt(m.getCreatedAt())
+                .updatedAt(m.getUpdatedAt())
+                .build();
     }
 
     private AnnouncementDTO mapAnnouncementToDTO(Announcement a) {

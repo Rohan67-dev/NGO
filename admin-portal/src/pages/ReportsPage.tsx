@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { Download, FileClock, FileSpreadsheet, FileText, PieChart } from 'lucide-react';
 import { adminApi, getErrorMessage } from '../api/adminApi';
 import { ReportTable } from '../types';
 import { LoadingSpinner } from '../components/LoadingSpinner';
@@ -63,10 +64,16 @@ export const ReportsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-white">Reports &amp; Data Exports</h1>
-          <p className="text-xs text-slate-400 mt-1">Generate database-verified reports in CSV, Excel (.xlsx), or PDF.</p>
+          <h1 className="font-heading text-2xl font-bold text-white">Export Reports</h1>
+          <p className="text-xs text-slate-400 mt-1">Generate database-verified reports in CSV, Excel (.xlsx), or PDF. Every export is logged.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link to="/purchase-dashboard" className="admin-btn-secondary flex items-center gap-1.5">
+            <PieChart className="w-3.5 h-3.5 text-amber-400" /> Purchase Dashboard
+          </Link>
+          <Link to="/export-logs" className="admin-btn-secondary flex items-center gap-1.5">
+            <FileClock className="w-3.5 h-3.5" /> Export Activity Logs
+          </Link>
           <button disabled={!!downloading} onClick={() => downloadFormat('csv')} className="admin-btn-secondary flex items-center gap-1.5">
             <Download className="w-3.5 h-3.5" /> CSV
           </button>

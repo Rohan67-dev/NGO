@@ -47,6 +47,8 @@ public class PaymentService {
     private final ProductRepository productRepository;
     private final CartService cartService;
     private final PaymentGateway paymentGateway;
+    private final PurchaseExcelService purchaseExcelService;
+    private final EmailNotificationService emailNotificationService;
 
     public boolean isOnlinePaymentAvailable() {
         return paymentGateway.isConfigured();
@@ -133,6 +135,7 @@ public class PaymentService {
             paymentRepository.save(payment);
             order.setPaymentStatus(Order.PaymentStatus.FAILED);
             orderRepository.save(order);
+            purchaseExcelService.enqueueOrderSync(order);
             throw new PaymentException("Payment signature verification failed. Transaction rejected.");
         }
 
@@ -153,6 +156,7 @@ public class PaymentService {
         });
         order.setPaymentStatus(Order.PaymentStatus.FAILED);
         orderRepository.save(order);
+        purchaseExcelService.enqueueOrderSync(order);
         log.info("Payment attempt for order {} reported as failed/cancelled: {}", order.getOrderNumber(), reason);
     }
 
@@ -227,6 +231,7 @@ public class PaymentService {
                     paymentRepository.save(payment);
                     order.setPaymentStatus(Order.PaymentStatus.FAILED);
                     orderRepository.save(order);
+                    purchaseExcelService.enqueueOrderSync(order);
                 }
             }
             default -> log.debug("Ignoring webhook event {}", eventType);
@@ -263,6 +268,7 @@ public class PaymentService {
         if (!shortages.isEmpty()) {
             order.setOrderStatus(Order.OrderStatus.CANCELLED);
             orderRepository.save(order);
+            purchaseExcelService.enqueueOrderSync(order);
             log.error("Order {} was paid but stock ran out: {}. Order cancelled - REFUND REQUIRED.",
                     order.getOrderNumber(), shortages);
             return;
@@ -275,11 +281,14 @@ public class PaymentService {
             productRepository.save(p);
         }
         order.setOrderStatus(Order.OrderStatus.CONFIRMED);
-        orderRepository.save(order);
+        Order confirmedOrder = orderRepository.save(order);
 
         // Remove only the purchased products from the cart (items added after checkout stay).
         cartService.removeProducts(order.getUser().getId(),
                 items.stream().map(i -> i.getProduct().getId()).toList());
+        purchaseExcelService.enqueueOrderSync(confirmedOrder);
+        emailNotificationService.enqueuePurchaseNotifications(
+                confirmedOrder, payment, purchaseExcelService.getOrderSyncStatusLabel(confirmedOrder.getId()));
         log.info("Order {} paid (payment {})", order.getOrderNumber(), providerPaymentId);
     }
 

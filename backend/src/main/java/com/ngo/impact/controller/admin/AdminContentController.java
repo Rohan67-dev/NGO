@@ -5,6 +5,7 @@ import com.ngo.impact.dto.ApiResponse;
 import com.ngo.impact.dto.ContactMessageDTO;
 import com.ngo.impact.dto.StatusUpdateRequest;
 import com.ngo.impact.service.AuditLogService;
+import com.ngo.impact.service.EmailNotificationService;
 import com.ngo.impact.service.ImpactService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ public class AdminContentController {
 
     private final ImpactService impactService;
     private final AuditLogService auditLogService;
+    private final EmailNotificationService emailNotificationService;
 
     @GetMapping("/announcements")
     public ResponseEntity<ApiResponse<List<AnnouncementDTO>>> listAnnouncements() {
@@ -84,9 +86,25 @@ public class AdminContentController {
         String status = body.get("status") != null ? body.get("status").toString() : null;
         String category = body.get("category") != null ? body.get("category").toString() : null;
         Boolean archived = body.get("archived") instanceof Boolean b ? b : null;
-        ContactMessageDTO updated = impactService.updateContactMessage(id, status, category, archived);
+        Long assignedToUserId = body.get("assignedToUserId") instanceof Number n ? n.longValue() : null;
+        ContactMessageDTO updated = impactService.updateContactMessage(id, status, category, archived, assignedToUserId);
         auditLogService.logCurrentActor("MESSAGE_UPDATED", "CONTACT_MESSAGE", String.valueOf(id),
-                "Updated message #" + id + " (status=" + updated.getStatus() + ", category=" + updated.getCategory() + ", archived=" + updated.getArchived() + ")");
+                "Updated message #" + id + " (status=" + updated.getStatus() + ", category=" + updated.getCategory()
+                        + ", archived=" + updated.getArchived()
+                        + (updated.getAssignedToEmail() != null ? ", assignedTo=" + updated.getAssignedToEmail() : "") + ")");
         return ResponseEntity.ok(ApiResponse.success("Message updated", updated));
+    }
+
+    @GetMapping("/contact-messages/assignees")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listContactAssignees() {
+        return ResponseEntity.ok(ApiResponse.success(impactService.getContactAssignees()));
+    }
+
+    @PostMapping("/contact-messages/{id}/resend-notification")
+    public ResponseEntity<ApiResponse<Void>> resendContactNotification(@PathVariable Long id) {
+        emailNotificationService.resendContactNotifications(id);
+        auditLogService.logCurrentActor("MESSAGE_NOTIFICATION_RESENT", "CONTACT_MESSAGE", String.valueOf(id),
+                "Resent notification emails for contact submission #" + id);
+        return ResponseEntity.ok(ApiResponse.success("Contact notification queued for delivery", null));
     }
 }

@@ -1,0 +1,115 @@
+================================================================================
+NGO IMPACT E-COMMERCE PLATFORM - COMPLETE QA TEST EXECUTION LOG
+================================================================================
+Execution Window : 2026-12-24 10:31 IST - 2026-12-24 10:52 IST
+Environment      : Windows 11, JDK 17.0.15, Spring Boot 3.2.4, Node.js/Vite,
+                   Neon PostgreSQL (read-only live probes), H2 in-memory (tests),
+                   Google Chrome Headless
+Security Notice  : Zero database passwords, JWT secrets, SMTP credentials,
+                   Graph secrets, or Razorpay keys are logged in this file.
+--------------------------------------------------------------------------------
+
+[10:32:10] STEP 1 - WORKSPACE & CONFIGURATION INSPECTION
+- Verified backend/.env key presence (secrets masked):
+  DATABASE_URL=<SET>, DATABASE_USERNAME=<SET>, DATABASE_PASSWORD=<SET>,
+  JWT_SECRET=<SET>, CORS_ALLOWED_ORIGINS=<SET>.
+  External integrations NOT configured in backend/.env:
+  EXCEL_GRAPH_ENABLED=false (MS_GRAPH_* unset),
+  MAIL_ENABLED=false (MAIL_HOST / MAIL_USERNAME / MAIL_PASSWORD unset),
+  RAZORPAY_KEY_ID / KEY_SECRET / WEBHOOK_SECRET unset (placeholder/disabled).
+- Verified admin-portal/vercel.json proxy rewrite:
+  /api/:path* -> http://13.250.149.156/api/:path* ahead of /(.*) -> /index.html.
+- Verified frontend/firebase.json hosting configuration for ngo-impact-app.
+
+[10:33:05] STEP 2 - LIVE & DEPLOYED ENDPOINT AVAILABILITY PROBES (READ-ONLY)
+- GET http://localhost:8081/actuator/health -> HTTP 200 (423ms, len=15)
+- GET http://localhost:8081/api/site/info     -> HTTP 200 (40ms, len=267)
+- GET http://localhost:8081/api/products?size=10 -> HTTP 200 (1776ms, len=8637)
+- GET http://localhost:5173/                  -> HTTP 200 (25ms, len=1420)
+- GET http://localhost:5173/api/site/info     -> HTTP 200 (26ms, len=267)
+- GET http://localhost:5174/                  -> HTTP 200 (38ms, len=950)
+- GET http://localhost:5174/api/site/info     -> HTTP 200 (31ms, len=267)
+- GET http://13.250.149.156/actuator/health   -> HTTP 200 (241ms, len=15)
+- GET http://13.250.149.156/api/site/info     -> HTTP 200 (122ms, len=269)
+- GET https://ngo-impact-app.web.app/         -> HTTP 200 (522ms, len=1245)
+
+[10:35:00] STEP 3 - AUTOMATED TEST SUITE EXPANSION
+- Created backend/src/test/java/com/ngo/impact/ComprehensiveQaSuiteIntegrationTest.java
+  covering TEST 03, 04, 05, 08, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20.
+- Created frontend/src/components/qaFlow.test.tsx covering CartDrawer +/-/remove,
+  Checkout payment-disabled banner, and Contact form submission.
+- Created admin-portal/src/qaAdminFlows.test.tsx covering AdminLoginPage,
+  PurchaseExcelPage sync/status, MessagesPage email status, ExportLogsPage,
+  and NotificationsPage.
+
+[10:36:15 - 10:46:46] STEP 4 - INITIAL TEST EXECUTIONS & DEFECT/ASSERTION FIXES
+- Run 1 (Backend): Compile error in test (EmailNotification.Status.RETRY does not exist;
+  valid values PENDING/SENT/FAILED/SKIPPED). Updated test assertion.
+- Run 1 (Frontend Vitest): 17 passed, 2 failed in qaFlow.test.tsx (duplicate text match
+  '₹800.00' + missing placeholder on Contact.tsx inputs). Fixed selectors & noted DEF-05.
+  Retest Run 2 (Frontend Vitest): 4 files, 19/19 PASSED.
+- Run 1 (Admin Portal Vitest): 5 passed, 4 failed in qaAdminFlows.test.tsx (missing
+  QueryClientProvider wrapper + AxiosError mock + label matchers). Fixed test harness.
+  Retest Run 2 (Admin Portal Vitest): 2 files, 9/9 PASSED.
+- Run 2 (Backend JUnit): 37 passed, 1 error (staff@ngo.org not seeded by RoleSeeder ->
+  seeded QA STAFF user directly in test04).
+- Run 3 (Backend JUnit): 37 passed, 1 failure (ReportExportLog field is adminEmail,
+  not actorEmail). Fixed assertion.
+- Visual Screenshot Inspection (10:42 - 10:44):
+  Captured deployed_customer_home.png (609,013 bytes), local_customer_home.png (613,449),
+  local_customer_shop.png (124,172 bytes), local_admin_login.png (39,759 bytes).
+  DEF-01 IDENTIFIED: deployed_customer_home.png showed literal "&bull;" in announcement
+  fallback ('FREE SHIPPING PAN INDIA &bull; 100% ARTISAN DIRECT') inside Navbar.tsx:79.
+  DEF-04 IDENTIFIED: local_customer_shop.png showed 206 products loaded cleanly, with 201
+  imported Warli items displaying "No image available" placeholder.
+- FIX APPLIED (DEF-01): Replaced '&bull;' with Unicode '•' in Navbar.tsx:79.
+
+[10:48:00 - 10:50:32] STEP 5 - FINAL CLEAN RETEST AFTER ALL CODE CHANGES
+- Backend Maven JUnit 5 (JDK 17, H2):
+  AdminPortalSecurityIntegrationTest             : 5/5 PASSED
+  BulkDataImportIntegrationTest                  : 4/4 PASSED
+  CatalogueImportIntegrationTest                 : 3/3 PASSED
+  CommerceFlowIntegrationTest                    : 15/15 PASSED
+  ComprehensiveQaSuiteIntegrationTest            : 7/7 PASSED
+  PaymentNotConfiguredIntegrationTest            : 1/1 PASSED
+  PurchaseAutomationAndNotificationsIntegrationTest : 3/3 PASSED
+  TOTAL BACKEND SUITE: 38/38 PASSED (0 failures, 0 errors, 0 skipped, 1m26s)
+- Frontend TypeScript + Vitest + Vite Build:
+  4 test files, 19/19 PASSED (8.97s), vite build succeeded cleanly (7.30s).
+- Admin Portal TypeScript + Vitest + Vite Build:
+  2 test files, 9/9 PASSED (6.25s), vite build succeeded cleanly (7.15s).
+- Refreshed Screenshot Verification:
+  local_customer_home.png regenerated (613,449 bytes) post-Navbar fix.
+
+[10:51:00] STEP 6 - API LATENCY & RELIABILITY PROBES (LOCAL & AWS EC2)
+- GET http://localhost:8081/actuator/health       -> 200 (3001ms cold / 423ms warm)
+- GET http://localhost:8081/api/site/info         -> 200 (48ms)
+- GET http://localhost:8081/api/products?size=25  -> 200 (6138ms cold)
+- GET http://localhost:8081/api/products/featured -> 200 (790ms)
+- GET http://localhost:8081/api/categories        -> 200 (5573ms cold)
+- GET http://localhost:8081/api/campaigns         -> Timeout 10042ms on 1st cold Neon probe;
+                                                     Warm re-probe HTTP 200 in 584ms (DEF-03)
+- GET http://localhost:8081/api/impact/metrics    -> 200 (162ms)
+- GET http://localhost:8081/api/impact/projects   -> 200 (165ms)
+- GET http://localhost:8081/api/admin/purchases/dashboard -> 401 (7ms, unauthenticated blocked)
+- GET http://localhost:8081/api/admin/audit-logs  -> 401 (5ms, unauthenticated blocked)
+- GET http://localhost:5174/api/admin/auth/me     -> 401 (25ms, Vite proxy verified)
+- GET http://13.250.149.156/actuator/health       -> 200 (241ms-3758ms)
+- GET http://13.250.149.156/api/products?size=10  -> 200 (582ms)
+- GET http://13.250.149.156/api/campaigns         -> 200 (243ms)
+- GET https://ngo-impact-app.web.app/             -> 200 (487ms)
+
+[10:52:00] STEP 7 - EXTERNAL DEPENDENCY STATUS & COVERAGE METRICS
+- Total Core Test Cases : 20
+- Passed                : 15 (TEST 01-10, 15-17, 19, 20)
+- Failed                : 0
+- Blocked               : 5 (TEST 11, 12, 13, 14, 18)
+  * TEST 11 & 12 BLOCKED: Microsoft Graph / Excel Online credentials unset (EXCEL_GRAPH_ENABLED=false).
+    Internal centralized purchase_excel_records & .xlsx download + retry queue PASSED in H2.
+  * TEST 13, 14, 18 BLOCKED: SMTP credentials unset (MAIL_ENABLED=false).
+    Internal EmailNotification outbox, payload, dedup, and retry API PASSED in H2.
+- Not Run               : 0
+- Pass Percentage       : 15 / (15 + 0) * 100 = 100.0%
+- Completion Percentage : (15 + 0) / 20 * 100  = 75.0%
+- Classification        : TESTING INCOMPLETE - EXTERNAL DEPENDENCIES BLOCKED
+================================================================================

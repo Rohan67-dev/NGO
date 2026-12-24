@@ -1,0 +1,10 @@
+﻿Duration: 39s
+ ✓ src/lib/format.test.ts  (4 tests) 31ms
+ ✓ src/store/stores.test.ts  (5 tests) 8ms
+ ✓ src/components/components.test.tsx  (7 tests) 1198ms
+ ✓ src/components/qaFlow.test.tsx  (3 tests) 1552ms
+ Test Files  4 passed (4)
+      Tests  19 passed (19)
+   Duration  8.97s (transform 834ms, setup 6.24s, collect 3.07s, tests 2.79s, environment 8.28s, prepare 2.03s)
+✓ 1640 modules transformed.
+✓ built in 7.30s

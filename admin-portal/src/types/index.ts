@@ -231,7 +231,21 @@ export interface ContactMessage {
   status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED';
   category?: string;
   archived?: boolean;
+  assignedToUserId?: number | null;
+  assignedToEmail?: string | null;
+  assignedToName?: string | null;
+  emailNotificationStatus?: 'PENDING' | 'SENT' | 'PARTIAL' | 'FAILED';
+  lastNotifiedAt?: string | null;
+  notificationError?: string | null;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ContactAssignee {
+  id: number;
+  name: string;
+  email: string;
+  role: AdminRole;
 }
 
 export interface AuditLog {
@@ -496,5 +510,101 @@ export interface ImportJob {
   status: 'COMPLETED' | 'PARTIAL' | 'FAILED';
   detailsJson?: string;
   importedByEmail: string;
+  createdAt: string;
+}
+
+export interface PurchaseExcelRecord {
+  id: number;
+  rowKey: string;
+  orderId: number;
+  orderNumber: string;
+  orderItemId: number;
+  customerId?: number;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  productId: number;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  orderTotal: number;
+  paymentStatus: PaymentStatus;
+  paymentMethod?: string;
+  transactionId?: string;
+  orderDate: string;
+  deliveryAddress: string;
+  orderStatus: OrderStatus;
+  countedAsSuccessful: boolean;
+  graphSyncStatus: 'PENDING' | 'SYNCED' | 'FAILED' | 'LOCAL_ONLY';
+  lastSyncedAt?: string;
+  syncAttempts: number;
+  lastError?: string;
+}
+
+export interface PurchaseExcelStatus {
+  syncMode: string;
+  graphConfigured: boolean;
+  workbookWebUrl?: string | null;
+  overallStatus: 'UP_TO_DATE' | 'SYNCING' | 'ATTENTION_NEEDED';
+  lastSuccessfulSyncAt?: string | null;
+  totalRows: number;
+  syncedOrders: number;
+  pendingOrders: number;
+  failedOrders: number;
+}
+
+export interface PurchaseDashboardSummary {
+  totalPurchases: number;
+  totalPurchaseRevenue: number;
+  successfulPurchases: number;
+  pendingPayments: number;
+  failedPurchases: number;
+  cancelledOrders: number;
+  refundedOrders: number;
+  totalProductsSold: number;
+}
+
+export interface PurchaseDashboardResponse {
+  summary: PurchaseDashboardSummary;
+  table: ReportTable;
+  datePreset: string;
+  fromDate?: string | null;
+  toDate?: string | null;
+}
+
+export interface ReportExportLog {
+  id: number;
+  exportCode: string;
+  adminUserId?: number;
+  adminName: string;
+  adminEmail: string;
+  reportType: string;
+  dateRangeLabel?: string;
+  fromDate?: string;
+  toDate?: string;
+  filterSummary?: string;
+  exportFormat: string;
+  recordCount: number;
+  status: string;
+  errorMessage?: string;
+  createdAt: string;
+}
+
+export interface EmailNotificationLog {
+  id: number;
+  dedupKey: string;
+  eventType: string;
+  recipientEmail: string;
+  recipientRole?: string;
+  subject: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  status: 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
+  attempts: number;
+  maxAttempts: number;
+  nextRetryAt?: string;
+  sentAt?: string;
+  lastError?: string;
   createdAt: string;
 }
