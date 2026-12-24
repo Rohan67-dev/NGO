@@ -59,6 +59,9 @@ public class OrderService {
     private final PaymentRepository paymentRepository;
     private final AddressService addressService;
     private final PurchaseExcelService purchaseExcelService;
+    private final DeliveryEstimateService deliveryEstimateService;
+    private final LoyaltyCoinService loyaltyCoinService;
+    private final GoogleSheetsService googleSheetsService;
 
     @Value("${app.order.free-shipping-threshold:999}")
     private BigDecimal freeShippingThreshold;
@@ -68,6 +71,9 @@ public class OrderService {
 
     @Value("${app.order.tax-rate:0.05}")
     private BigDecimal taxRate;
+
+    @Value("${app.order.gift-fee:100}")
+    private BigDecimal configuredGiftFee;
 
     @Transactional
     public OrderDTO createOrder(Long userId, CreateOrderRequest request) {
@@ -118,9 +124,24 @@ public class OrderService {
         BigDecimal shippingAmount = (subtotal.compareTo(freeShippingThreshold) >= 0 ? BigDecimal.ZERO : shippingFee)
                 .setScale(2, RoundingMode.HALF_UP);
         BigDecimal taxAmount = subtotal.multiply(taxRate).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal totalAmount = subtotal.add(shippingAmount).add(taxAmount).subtract(discountAmount);
+        boolean isGift = Boolean.TRUE.equals(request.getIsGift());
+        BigDecimal giftFee = (isGift ? configuredGiftFee : BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        String giftMessage = isGift && StringUtils.hasText(request.getGiftMessage())
+                ? request.getGiftMessage().trim().replaceAll("[\\r\\n]+", " ")
+                : null;
+        if (giftMessage != null && giftMessage.length() > 300) {
+            giftMessage = giftMessage.substring(0, 300);
+        }
+        int coinsEarned = loyaltyCoinService.calculateEarnedCoins(subtotal);
+        int requestedCoins = request.getCoinsToRedeem() != null ? request.getCoinsToRedeem() : 0;
+        if (requestedCoins < 0) {
+            throw new BadRequestException("Coins to redeem cannot be negative");
+        }
+        BigDecimal totalBeforeCoins = subtotal.add(shippingAmount).add(taxAmount).add(giftFee).subtract(discountAmount);
+        BigDecimal totalAmount = totalBeforeCoins;
 
         String addressSnapshot = formatAddress(request.getShippingAddress());
+        var estimate = deliveryEstimateService.estimate(request.getShippingAddress());
 
         // Idempotency: a retried/double-submitted checkout for the same cart reuses the existing unpaid order
         // instead of creating a duplicate.
@@ -133,6 +154,12 @@ public class OrderService {
         if (duplicate.isPresent()) {
             Order existing = duplicate.get();
             existing.setShippingAddressSnapshot(addressSnapshot);
+            existing.setIsGift(isGift);
+            existing.setGiftFee(giftFee);
+            existing.setGiftMessage(giftMessage);
+            existing.setDeliveryZone(estimate.getZone());
+            existing.setEstimatedDeliveryDays(estimate.getEstimatedDays());
+            existing.setEstimatedDeliveryDate(estimate.getEstimatedDate());
             log.info("Reusing pending order {} for repeated checkout by user {}", existing.getOrderNumber(), userId);
             return mapToDTO(orderRepository.save(existing));
         }
@@ -144,10 +171,19 @@ public class OrderService {
                 .discountAmount(discountAmount)
                 .shippingAmount(shippingAmount)
                 .taxAmount(taxAmount)
+                .isGift(isGift)
+                .giftFee(giftFee)
+                .giftMessage(giftMessage)
+                .coinsEarned(coinsEarned)
+                .coinsRedeemed(0)
+                .coinDiscountAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
                 .totalAmount(totalAmount)
                 .paymentStatus(Order.PaymentStatus.PENDING)
                 .orderStatus(Order.OrderStatus.PENDING)
                 .shippingAddressSnapshot(addressSnapshot)
+                .deliveryZone(estimate.getZone())
+                .estimatedDeliveryDays(estimate.getEstimatedDays())
+                .estimatedDeliveryDate(estimate.getEstimatedDate())
                 .items(new ArrayList<>())
                 .build();
 
@@ -157,6 +193,18 @@ public class OrderService {
         }
 
         Order savedOrder = orderRepository.save(order);
+        if (requestedCoins > 0) {
+            User lockedUser = userRepository.findByIdForUpdate(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            int actualRedeemed = loyaltyCoinService.debitForOrder(lockedUser, savedOrder, requestedCoins, totalBeforeCoins);
+            if (actualRedeemed > 0) {
+                BigDecimal coinDiscount = loyaltyCoinService.calculateCoinDiscount(actualRedeemed);
+                savedOrder.setCoinsRedeemed(actualRedeemed);
+                savedOrder.setCoinDiscountAmount(coinDiscount);
+                savedOrder.setTotalAmount(totalBeforeCoins.subtract(coinDiscount));
+                savedOrder = orderRepository.save(savedOrder);
+            }
+        }
         purchaseExcelService.enqueueOrderSync(savedOrder);
 
         if (Boolean.TRUE.equals(request.getSaveAddress())) {
@@ -242,8 +290,12 @@ public class OrderService {
                     p.setStatus(Payment.Status.REFUNDED);
                     paymentRepository.save(p);
                 });
+                loyaltyCoinService.reverseForOrder(order, "order refunded");
             } else {
                 order.setOrderStatus(target);
+                if (target == Order.OrderStatus.DELIVERED) {
+                    loyaltyCoinService.creditEarnedOnDelivery(order);
+                }
             }
         }
 
@@ -255,6 +307,31 @@ public class OrderService {
         }
 
         Order saved = orderRepository.save(order);
+        purchaseExcelService.enqueueOrderSync(saved);
+        if (saved.getAssignedToUserId() != null) {
+            googleSheetsService.upsertOrderRow(saved);
+        }
+        return mapToDTO(saved);
+    }
+
+    /** F4: Assigns an order to a staff member and appends/updates its row in Google Sheets. */
+    @Transactional
+    public OrderDTO assignOrder(Long orderId, Long staffUserId) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        User staff = userRepository.findById(staffUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff user not found"));
+        if (staff.getRole() == User.Role.CUSTOMER) {
+            throw new BadRequestException("Orders can only be assigned to staff/admin users");
+        }
+        order.setAssignedToUserId(staff.getId());
+        order.setAssignedToName((staff.getFirstName() + " " + staff.getLastName()).trim());
+        order.setAssignedToEmail(staff.getEmail());
+        if (order.getOrderStatus() == Order.OrderStatus.CONFIRMED) {
+            order.setOrderStatus(Order.OrderStatus.PROCESSING);
+        }
+        Order saved = orderRepository.save(order);
+        googleSheetsService.upsertOrderRow(saved);
         purchaseExcelService.enqueueOrderSync(saved);
         return mapToDTO(saved);
     }
@@ -271,6 +348,9 @@ public class OrderService {
         cancel(order);
         Order saved = orderRepository.save(order);
         purchaseExcelService.enqueueOrderSync(saved);
+        if (saved.getAssignedToUserId() != null) {
+            googleSheetsService.upsertOrderRow(saved);
+        }
         return mapToDTO(saved);
     }
 
@@ -282,6 +362,7 @@ public class OrderService {
                     order.getOrderNumber(), order.getTotalAmount());
         }
         order.setOrderStatus(Order.OrderStatus.CANCELLED);
+        loyaltyCoinService.reverseForOrder(order, "order cancelled");
     }
 
     private void restoreStock(Order order) {
@@ -313,12 +394,26 @@ public class OrderService {
                 .discountAmount(order.getDiscountAmount())
                 .shippingAmount(order.getShippingAmount())
                 .taxAmount(order.getTaxAmount())
+                .isGift(Boolean.TRUE.equals(order.getIsGift()))
+                .giftFee(order.getGiftFee() != null ? order.getGiftFee() : BigDecimal.ZERO)
+                .giftMessage(order.getGiftMessage())
+                .coinsEarned(order.getSafeCoinsEarned())
+                .coinsRedeemed(order.getSafeCoinsRedeemed())
+                .coinDiscountAmount(order.getCoinDiscountAmount() != null ? order.getCoinDiscountAmount() : BigDecimal.ZERO)
                 .totalAmount(order.getTotalAmount())
                 .paymentStatus(order.getPaymentStatus().name())
                 .orderStatus(order.getOrderStatus().name())
+                .displayStage(order.getDisplayStage())
+                .assignedToUserId(order.getAssignedToUserId())
+                .assignedToName(order.getAssignedToName())
+                .assignedToEmail(order.getAssignedToEmail())
+                .googleSheetRowNumber(order.getGoogleSheetRowNumber())
                 .shippingAddressSnapshot(order.getShippingAddressSnapshot())
                 .trackingNumber(order.getTrackingNumber())
                 .shippingCarrier(order.getShippingCarrier())
+                .deliveryZone(order.getDeliveryZone())
+                .estimatedDeliveryDays(order.getEstimatedDeliveryDays())
+                .estimatedDeliveryDate(order.getEstimatedDeliveryDate())
                 .items(itemDTOs)
                 .razorpayOrderId(razorpayOrdId)
                 .allowedNextStatuses(ADMIN_TRANSITIONS.getOrDefault(order.getOrderStatus(), Set.of()).stream()
@@ -364,8 +459,11 @@ public class OrderService {
         if (StringUtils.hasText(addr.getAddressLine2())) {
             sb.append(", ").append(addr.getAddressLine2().trim());
         }
-        sb.append(", ").append(addr.getCity().trim())
-                .append(", ").append(addr.getState().trim())
+        sb.append(", ").append(addr.getCity().trim());
+        if (StringUtils.hasText(addr.getDistrict()) && !addr.getDistrict().trim().equalsIgnoreCase(addr.getCity().trim())) {
+            sb.append(", ").append(addr.getDistrict().trim()).append(" District");
+        }
+        sb.append(", ").append(addr.getState().trim())
                 .append(" - ").append(addr.getPostalCode().trim())
                 .append(", ").append(addr.getCountry().trim())
                 .append(". Phone: ").append(addr.getPhone().trim());

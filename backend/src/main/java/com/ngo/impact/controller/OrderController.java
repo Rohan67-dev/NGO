@@ -1,9 +1,12 @@
 package com.ngo.impact.controller;
 
+import com.ngo.impact.dto.AddressDTO;
 import com.ngo.impact.dto.ApiResponse;
 import com.ngo.impact.dto.CreateOrderRequest;
+import com.ngo.impact.dto.DeliveryEstimateDTO;
 import com.ngo.impact.dto.OrderDTO;
 import com.ngo.impact.security.UserPrincipal;
+import com.ngo.impact.service.DeliveryEstimateService;
 import com.ngo.impact.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +22,13 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final DeliveryEstimateService deliveryEstimateService;
+
+    @PostMapping("/delivery-estimate")
+    public ResponseEntity<ApiResponse<DeliveryEstimateDTO>> estimateDelivery(
+            @RequestBody AddressDTO address) {
+        return ResponseEntity.ok(ApiResponse.success(deliveryEstimateService.estimate(address)));
+    }
 
     @PostMapping
     public ResponseEntity<ApiResponse<OrderDTO>> createOrder(

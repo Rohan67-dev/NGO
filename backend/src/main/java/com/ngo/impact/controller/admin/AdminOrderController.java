@@ -53,4 +53,19 @@ public class AdminOrderController {
                         + (updatedOrder.getTrackingNumber() != null ? " (tracking: " + updatedOrder.getTrackingNumber() + ")" : ""));
         return ResponseEntity.ok(ApiResponse.success("Order status updated successfully", updatedOrder));
     }
+
+    @PutMapping("/{id}/assign")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<OrderDTO>> assignOrder(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, Long> body) {
+        Long staffUserId = body != null ? body.get("staffUserId") : null;
+        if (staffUserId == null) {
+            throw new com.ngo.impact.exception.BadRequestException("staffUserId is required");
+        }
+        OrderDTO updatedOrder = orderService.assignOrder(id, staffUserId);
+        auditLogService.logCurrentActor("ORDER_ASSIGNED", "ORDER", updatedOrder.getOrderNumber(),
+                "Assigned order " + updatedOrder.getOrderNumber() + " to " + updatedOrder.getAssignedToEmail());
+        return ResponseEntity.ok(ApiResponse.success("Order assigned successfully", updatedOrder));
+    }
 }

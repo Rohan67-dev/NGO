@@ -54,6 +54,14 @@ public class User {
 
     private LocalDateTime lastLoginAt;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer coinBalance = 0;
+
+    public int getSafeCoinBalance() {
+        return coinBalance != null ? coinBalance : 0;
+    }
+
     /** Incremented on logout, password change, or deactivation to invalidate previously issued JWTs. */
     @Builder.Default
     private Integer tokenVersion = 0;

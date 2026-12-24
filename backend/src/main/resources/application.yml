@@ -106,6 +106,14 @@ app:
     free-shipping-threshold: ${ORDER_FREE_SHIPPING_THRESHOLD:999}
     shipping-fee: ${ORDER_SHIPPING_FEE:99}
     tax-rate: ${ORDER_TAX_RATE:0.05}
+    gift-fee: ${ORDER_GIFT_FEE:100}
+  store:
+    district: ${STORE_DISTRICT:New Delhi}
+    state: ${STORE_STATE:Delhi}
+    country: ${STORE_COUNTRY:India}
+  loyalty:
+    earn-per-rupees: ${LOYALTY_EARN_PER_RUPEES:100}
+    coin-value-rupees: ${LOYALTY_COIN_VALUE_RUPEES:1}
   ngo:
     name: ${NGO_NAME:Aasha Foundation for Social Impact}
     email: ${NGO_EMAIL:contact@aasha-impact.org}
@@ -113,9 +121,9 @@ app:
     address: ${NGO_ADDRESS:Aasha Foundation Center, Sector 4, New Delhi - 110001}
   mail:
     enabled: ${MAIL_ENABLED:false}
-    from: ${MAIL_FROM:no-reply@aasha-impact.org}
+    from: ${MAIL_FROM:grohan0411@gmail.com}
     admin-portal-url: ${APP_ADMIN_PORTAL_URL:http://localhost:5174}
-    default-admin-email: ${APP_DEFAULT_ADMIN_EMAIL:}
+    default-admin-email: ${APP_DEFAULT_ADMIN_EMAIL:grohan0411@gmail.com}
   excel:
     auto-backfill: ${EXCEL_AUTO_BACKFILL:true}
     graph:
@@ -127,6 +135,15 @@ app:
       item-id: ${MS_GRAPH_ITEM_ID:}
       worksheet-name: ${MS_GRAPH_WORKSHEET_NAME:Purchases}
       workbook-web-url: ${MS_GRAPH_WORKBOOK_WEB_URL:}
+  google:
+    service-account-json-path: ${GOOGLE_SERVICE_ACCOUNT_JSON_PATH:}
+    sheets:
+      enabled: ${GOOGLE_SHEETS_ENABLED:false}
+      spreadsheet-id: ${GOOGLE_SHEETS_SPREADSHEET_ID:}
+      tab-name: ${GOOGLE_SHEETS_TAB_NAME:Orders}
+    analytics:
+      enabled: ${GA4_ENABLED:false}
+      property-id: ${GA4_PROPERTY_ID:}
 
 logging:
   level:

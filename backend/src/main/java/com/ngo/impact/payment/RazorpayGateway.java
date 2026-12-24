@@ -1,5 +1,6 @@
 package com.ngo.impact.payment;
 
+import com.ngo.impact.exception.BadRequestException;
 import com.ngo.impact.exception.PaymentException;
 import com.ngo.impact.exception.PaymentNotConfiguredException;
 import com.razorpay.RazorpayClient;
@@ -59,6 +60,9 @@ public class RazorpayGateway implements PaymentGateway {
     @Override
     public String createOrder(long amountInPaise, String currency, String receipt) {
         requireConfigured();
+        if (amountInPaise < 100) {
+            throw new BadRequestException("Minimum order amount for online payment is 100 paise (INR 1.00).");
+        }
         try {
             RazorpayClient client = new RazorpayClient(keyId, keySecret);
             JSONObject request = new JSONObject();

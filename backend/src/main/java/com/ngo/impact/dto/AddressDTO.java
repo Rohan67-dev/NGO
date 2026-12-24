@@ -23,6 +23,7 @@ public class AddressDTO {
     private String addressLine2;
     @NotBlank(message = "City is required")
     private String city;
+    private String district;
     @NotBlank(message = "State is required")
     private String state;
     @NotBlank(message = "Postal code is required")

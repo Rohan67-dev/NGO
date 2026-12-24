@@ -34,6 +34,8 @@ public class Address {
     @Column(nullable = false)
     private String city;
 
+    private String district;
+
     @Column(nullable = false)
     private String state;
 

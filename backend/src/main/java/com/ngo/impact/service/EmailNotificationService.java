@@ -73,6 +73,39 @@ public class EmailNotificationService {
     @Value("${app.ngo.address:Aasha Foundation Center, Sector 4, New Delhi - 110001}")
     private String ngoAddress;
 
+    /** Direct SMTP send for short-lived OTP verification emails (does not store plaintext OTP in outbox). */
+    public boolean sendOtpEmail(String recipientEmail, String purposeLabel, String otpCode, int expiryMinutes) {
+        if (!isSmtpReady()) {
+            log.warn("SMTP is not configured; cannot send OTP email to {} for {}", recipientEmail, purposeLabel);
+            return false;
+        }
+        try {
+            JavaMailSender sender = mailSenderProvider.getIfAvailable();
+            if (sender == null) return false;
+            MimeMessage message = sender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(mailFrom);
+            helper.setTo(recipientEmail);
+            helper.setSubject(ngoName + " — Your " + purposeLabel + " OTP Code");
+            String text = "Your one-time verification code for " + purposeLabel + " is: " + otpCode + "\n\n"
+                    + "This code expires in " + expiryMinutes + " minutes and can only be used once.\n"
+                    + "If you did not request this code, please ignore this email.\n\n" + ngoName;
+            String html = "<div style=\"font-family:sans-serif;max-width:480px;line-height:1.6\">"
+                    + "<h2>" + esc(purposeLabel) + " Verification</h2>"
+                    + "<p>Use the one-time code below:</p>"
+                    + "<div style=\"font-size:28px;font-weight:bold;letter-spacing:6px;padding:12px 16px;background:#f4f4f5;border-radius:8px;display:inline-block\">"
+                    + esc(otpCode) + "</div>"
+                    + "<p style=\"margin-top:16px\">This code expires in <strong>" + expiryMinutes + " minutes</strong> and can only be used once.</p>"
+                    + "<p style=\"color:#666;font-size:12px\">If you did not request this code, please ignore this email.</p></div>";
+            helper.setText(text, html);
+            sender.send(message);
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to send OTP email to {}: {}", recipientEmail, e.getMessage());
+            return false;
+        }
+    }
+
     public boolean isSmtpReady() {
         return mailEnabled && StringUtils.hasText(mailHost) && mailSenderProvider.getIfAvailable() != null;
     }
@@ -91,6 +124,34 @@ public class EmailNotificationService {
                 ? payment.getPaymentMethod()
                 : (payment != null ? payment.getPaymentGateway() : "RAZORPAY");
         String orderDate = (order.getCreatedAt() != null ? order.getCreatedAt() : LocalDateTime.now()).format(DT_FMT);
+        String giftFeeStr = order.getGiftFee() != null ? order.getGiftFee().toPlainString() : "0.00";
+        String coinDiscountStr = order.getCoinDiscountAmount() != null ? order.getCoinDiscountAmount().toPlainString() : "0.00";
+        String deliveryEst = order.getEstimatedDeliveryDate() != null
+                ? order.getEstimatedDeliveryDate() + " (" + (order.getEstimatedDeliveryDays() != null ? order.getEstimatedDeliveryDays() + " days" : "")
+                    + (StringUtils.hasText(order.getDeliveryZone()) ? ", " + order.getDeliveryZone() : "") + ")"
+                : "Standard shipping";
+        String giftLineText = Boolean.TRUE.equals(order.getIsGift())
+                ? "Gift Order: Yes (Fee: INR " + giftFeeStr + ")"
+                    + (StringUtils.hasText(order.getGiftMessage()) ? "\nGift Message: " + order.getGiftMessage() : "") + "\n"
+                : "";
+        String giftLineHtml = Boolean.TRUE.equals(order.getIsGift())
+                ? "<strong>Gift Order:</strong> Yes (Fee: INR " + esc(giftFeeStr) + ")<br>"
+                    + (StringUtils.hasText(order.getGiftMessage()) ? "<strong>Gift Message:</strong> " + esc(order.getGiftMessage()) + "<br>" : "")
+                : "";
+        String chargesText = "Subtotal: INR " + order.getSubtotal().toPlainString() + "\n"
+                + "Shipping: INR " + order.getShippingAmount().toPlainString() + "\n"
+                + "Tax: INR " + order.getTaxAmount().toPlainString() + "\n"
+                + (Boolean.TRUE.equals(order.getIsGift()) ? "Gift Fee: INR " + giftFeeStr + "\n" : "")
+                + (order.getSafeCoinsRedeemed() > 0 ? "Loyalty Coins Redeemed (" + order.getSafeCoinsRedeemed() + "): -INR " + coinDiscountStr + "\n" : "")
+                + "Total Amount: INR " + order.getTotalAmount().toPlainString() + "\n"
+                + "Loyalty Coins to Earn on Delivery: " + order.getSafeCoinsEarned() + "\n";
+        String chargesHtml = "<strong>Subtotal:</strong> INR " + esc(order.getSubtotal().toPlainString()) + "<br>"
+                + "<strong>Shipping:</strong> INR " + esc(order.getShippingAmount().toPlainString()) + "<br>"
+                + "<strong>Tax:</strong> INR " + esc(order.getTaxAmount().toPlainString()) + "<br>"
+                + (Boolean.TRUE.equals(order.getIsGift()) ? "<strong>Gift Fee:</strong> INR " + esc(giftFeeStr) + "<br>" : "")
+                + (order.getSafeCoinsRedeemed() > 0 ? "<strong>Loyalty Coins Redeemed (" + order.getSafeCoinsRedeemed() + "):</strong> -INR " + esc(coinDiscountStr) + "<br>" : "")
+                + "<strong>Total Amount:</strong> INR " + esc(order.getTotalAmount().toPlainString()) + "<br>"
+                + "<strong>Loyalty Coins (credited on delivery):</strong> " + order.getSafeCoinsEarned() + "<br>";
 
         StringBuilder itemsText = new StringBuilder();
         StringBuilder itemsHtml = new StringBuilder("<ul>");
@@ -114,18 +175,23 @@ public class EmailNotificationService {
                 + "Payment Status: " + order.getPaymentStatus().name() + "\n"
                 + "Payment Method: " + payMethod + "\n"
                 + "Transaction Reference: " + txRef + "\n"
-                + "Total Amount: INR " + order.getTotalAmount().toPlainString() + "\n\n"
+                + chargesText
+                + giftLineText
+                + "Estimated Delivery: " + deliveryEst + "\n\n"
                 + "Items:\n" + itemsText + "\n"
                 + "Delivery Address:\n" + order.getShippingAddressSnapshot() + "\n\n"
+                + "Thank you for supporting artisans and communities with " + ngoName + "!\n\n"
                 + ngoName + "\n" + ngoEmail + " | " + ngoPhone + "\n" + ngoAddress;
         String custHtml = "<div style=\"font-family:sans-serif;max-width:600px;line-height:1.5\">"
                 + "<h2>Thank you for your purchase, " + esc(customerName) + "!</h2>"
-                + "<p>Your order with <strong>" + esc(ngoName) + "</strong> has been confirmed.</p>"
+                + "<p>Your order with <strong>" + esc(ngoName) + "</strong> has been confirmed. Thank you for supporting artisans and community impact!</p>"
                 + "<p><strong>Order ID:</strong> " + esc(order.getOrderNumber()) + "<br>"
                 + "<strong>Order Date:</strong> " + esc(orderDate) + "<br>"
                 + "<strong>Payment Status:</strong> " + esc(order.getPaymentStatus().name()) + " (" + esc(payMethod) + ")<br>"
                 + "<strong>Transaction Reference:</strong> " + esc(txRef) + "<br>"
-                + "<strong>Total Amount:</strong> INR " + esc(order.getTotalAmount().toPlainString()) + "</p>"
+                + chargesHtml
+                + giftLineHtml
+                + "<strong>Estimated Delivery:</strong> " + esc(deliveryEst) + "</p>"
                 + "<h3>Purchased Products</h3>" + itemsHtml
                 + "<p><strong>Delivery Information:</strong><br>" + esc(order.getShippingAddressSnapshot()) + "</p>"
                 + "<hr><p style=\"font-size:12px;color:#666\">" + esc(ngoName) + "<br>"
@@ -145,7 +211,10 @@ public class EmailNotificationService {
                 + "Order Status: " + order.getOrderStatus().name() + "\n"
                 + "Payment Status: " + order.getPaymentStatus().name() + " | Method: " + payMethod + "\n"
                 + "Transaction ID: " + txRef + "\n"
-                + "Total Purchase Amount: INR " + order.getTotalAmount().toPlainString() + "\n"
+                + chargesText
+                + giftLineText
+                + "Estimated Delivery: " + deliveryEst + "\n"
+                + "Delivery Address: " + order.getShippingAddressSnapshot() + "\n"
                 + "Excel Sync Status: " + safe(excelSyncStatus) + "\n\n"
                 + "Items:\n" + itemsText + "\n"
                 + "View Order in Admin Portal: " + orderLink;
@@ -156,7 +225,10 @@ public class EmailNotificationService {
                 + "<strong>Order Status:</strong> " + esc(order.getOrderStatus().name()) + "<br>"
                 + "<strong>Payment Status:</strong> " + esc(order.getPaymentStatus().name()) + " (" + esc(payMethod) + ")<br>"
                 + "<strong>Transaction ID:</strong> " + esc(txRef) + "<br>"
-                + "<strong>Total Amount:</strong> INR " + esc(order.getTotalAmount().toPlainString()) + "<br>"
+                + chargesHtml
+                + giftLineHtml
+                + "<strong>Estimated Delivery:</strong> " + esc(deliveryEst) + "<br>"
+                + "<strong>Delivery Address:</strong> " + esc(order.getShippingAddressSnapshot()) + "<br>"
                 + "<strong>Excel Sync Status:</strong> " + esc(safe(excelSyncStatus)) + "</p>"
                 + "<h3>Products</h3>" + itemsHtml
                 + "<p><a href=\"" + esc(orderLink) + "\">Open Order in Admin Portal</a></p></div>";

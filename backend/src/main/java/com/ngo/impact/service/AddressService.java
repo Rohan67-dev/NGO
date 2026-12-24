@@ -75,7 +75,7 @@ public class AddressService {
             AddressDTO copy = AddressDTO.builder()
                     .fullName(dto.getFullName()).phone(dto.getPhone())
                     .addressLine1(dto.getAddressLine1()).addressLine2(dto.getAddressLine2())
-                    .city(dto.getCity()).state(dto.getState()).postalCode(dto.getPostalCode())
+                    .city(dto.getCity()).district(dto.getDistrict()).state(dto.getState()).postalCode(dto.getPostalCode())
                     .country(dto.getCountry()).isDefault(false).build();
             create(userId, copy);
         }
@@ -96,6 +96,7 @@ public class AddressService {
         a.setAddressLine1(d.getAddressLine1().trim());
         a.setAddressLine2(d.getAddressLine2() == null || d.getAddressLine2().isBlank() ? null : d.getAddressLine2().trim());
         a.setCity(d.getCity().trim());
+        a.setDistrict(d.getDistrict() == null || d.getDistrict().isBlank() ? null : d.getDistrict().trim());
         a.setState(d.getState().trim());
         a.setPostalCode(d.getPostalCode().trim());
         a.setCountry(d.getCountry().trim());
@@ -105,7 +106,7 @@ public class AddressService {
         return AddressDTO.builder()
                 .id(a.getId()).fullName(a.getFullName()).phone(a.getPhone())
                 .addressLine1(a.getAddressLine1()).addressLine2(a.getAddressLine2())
-                .city(a.getCity()).state(a.getState()).postalCode(a.getPostalCode())
+                .city(a.getCity()).district(a.getDistrict()).state(a.getState()).postalCode(a.getPostalCode())
                 .country(a.getCountry()).isDefault(a.getIsDefault()).build();
     }
 
